@@ -105,14 +105,13 @@ pub fn match_ecosystems(dir: &Path) -> Vec<&'static DetectionRule> {
 
     for rule in RULES {
         let is_match = rule.indicator_files.iter().any(|&pattern| {
-            if pattern.starts_with("*.") {
-                let ext = &pattern[2..];
+            if let Some(ext) = pattern.strip_prefix("*.") {
                 if let Ok(entries) = std::fs::read_dir(dir) {
                     for entry in entries.flatten() {
-                        if let Some(file_ext) = entry.path().extension() {
-                            if file_ext == ext {
-                                return true;
-                            }
+                        if let Some(file_ext) = entry.path().extension()
+                            && file_ext == ext
+                        {
+                            return true;
                         }
                     }
                 }

@@ -1,67 +1,106 @@
-//! Command-line interface parser and execution handlers.
+//! Parser de argumentos e execucao nao interativa da CLI do PortGuard.
 
-use clap::{Parser, Subcommand};
-use crate::process::ProcessManager;
-use crate::scanner::{scan_all_ports, scan_listening_ports};
+use crate::error::PortGuardError;
+use crate::platform::{
+    DefaultPortScanner, DefaultProcessController, PortScanner, ProcessController,
+};
+use anyhow::Result;
+use clap::{Args, Subcommand};
+use rusthub_core::prompt::confirm_prompt;
 
-/// Windows native developer port and process guardian.
-#[derive(Parser, Debug)]
-#[command(name = "portguard", version, about, long_about = None)]
-pub struct Cli {
+/// Argumentos componiveis tanto no binario standalone quanto no Hub `rusthub ports`.
+#[derive(Args, Debug, Clone)]
+pub struct PortGuardArgs {
     #[command(subcommand)]
-    pub command: Option<Commands>,
+    pub command: Option<PortGuardCommands>,
 
-    /// Direct port number to inspect (e.g. `portguard 3000`)
+    /// Numero de porta para inspecao direta (ex.: `portguard 3000` ou `rusthub ports 3000`)
     pub direct_port: Option<u16>,
 }
 
-#[derive(Subcommand, Debug)]
-pub enum Commands {
-    /// List active ports
+impl PortGuardArgs {
+    /// Retorna `true` quando nenhum subcomando ou porta direta foi informado (deve abrir TUI).
+    pub fn wants_tui(&self) -> bool {
+        self.command.is_none() && self.direct_port.is_none()
+    }
+}
+
+#[derive(Subcommand, Debug, Clone)]
+pub enum PortGuardCommands {
+    /// Lista portas ativas no host
     List {
-        /// Display all ports instead of only listening ports
+        /// Exibe todas as conexoes em vez de apenas portas em LISTENING
         #[arg(short, long)]
         all: bool,
+        /// Emite o resultado em formato JSON estruturado
+        #[arg(long)]
+        json: bool,
     },
-    /// Inspect details of a specific port
+    /// Inspeciona detalhes de uma porta especifica
     Inspect {
-        /// Port number to inspect
+        /// Numero da porta a inspecionar
         port: u16,
+        /// Emite o resultado em formato JSON estruturado
+        #[arg(long)]
+        json: bool,
     },
-    /// Terminate the process occupying a port
+    /// Encerra o processo associado a uma porta
     Kill {
-        /// Port number to free
+        /// Numero da porta a liberar
         port: u16,
-        /// Force termination without prompt
+        /// Encerra imediatamente sem prompt de confirmacao
         #[arg(short, long)]
         force: bool,
     },
 }
 
-/// Executes non-interactive CLI commands.
-pub fn run_cli_command(cli: Cli) -> Result<(), String> {
-    let mut proc_manager = ProcessManager::new();
+/// Executa comandos CLI nao interativos usando os backends padrao da plataforma.
+pub fn run(args: PortGuardArgs) -> Result<()> {
+    let scanner = DefaultPortScanner::default();
+    let mut controller = DefaultProcessController::default();
+    run_with_backends(args, &scanner, &mut controller)
+}
 
-    if let Some(port) = cli.direct_port {
-        return inspect_port(port, &mut proc_manager);
+/// Executa comandos CLI injetando backends (util para testes deterministas).
+pub fn run_with_backends(
+    args: PortGuardArgs,
+    scanner: &dyn PortScanner,
+    controller: &mut dyn ProcessController,
+) -> Result<()> {
+    if let Some(port) = args.direct_port {
+        return inspect_port(port, false, scanner, controller);
     }
 
-    match cli.command {
-        Some(Commands::List { all }) => list_ports(all, &mut proc_manager),
-        Some(Commands::Inspect { port }) => inspect_port(port, &mut proc_manager),
-        Some(Commands::Kill { port, force }) => kill_port_process(port, force, &mut proc_manager),
-        None => Err("No CLI command provided.".to_string()),
+    match args.command {
+        Some(PortGuardCommands::List { all, json }) => list_ports(all, json, scanner, controller),
+        Some(PortGuardCommands::Inspect { port, json }) => {
+            inspect_port(port, json, scanner, controller)
+        }
+        Some(PortGuardCommands::Kill { port, force }) => {
+            kill_port_process(port, force, scanner, controller)
+        }
+        None => Ok(()),
     }
 }
 
-fn list_ports(show_all: bool, proc_manager: &mut ProcessManager) -> Result<(), String> {
+fn list_ports(
+    show_all: bool,
+    json: bool,
+    scanner: &dyn PortScanner,
+    controller: &mut dyn ProcessController,
+) -> Result<()> {
     let mut ports = if show_all {
-        scan_all_ports()?
+        scanner.scan_all()?
     } else {
-        scan_listening_ports()?
+        scanner.scan_listening()?
     };
 
-    proc_manager.enrich_ports(&mut ports);
+    controller.enrich_ports(&mut ports);
+
+    if json {
+        println!("{}", serde_json::to_string_pretty(&ports)?);
+        return Ok(());
+    }
 
     if ports.is_empty() {
         println!("No active ports found.");
@@ -69,8 +108,8 @@ fn list_ports(show_all: bool, proc_manager: &mut ProcessManager) -> Result<(), S
     }
 
     println!(
-        "{:<6} {:<6} {:<8} {:<20} {:<10} {:<15} {}",
-        "PORT", "PROTO", "PID", "PROCESS", "RAM", "TAG", "STATE"
+        "{:<6} {:<6} {:<8} {:<20} {:<10} {:<15} STATE",
+        "PORT", "PROTO", "PID", "PROCESS", "RAM", "TAG"
     );
     println!("{}", "-".repeat(80));
 
@@ -83,18 +122,34 @@ fn list_ports(show_all: bool, proc_manager: &mut ProcessManager) -> Result<(), S
 
         println!(
             "{:<6} {:<6} {:<8} {:<20} {:<10} {:<15} {}",
-            p.port, p.protocol, p.pid, name, ram, tag, p.state
+            p.port,
+            p.protocol.to_string(),
+            p.pid,
+            name,
+            ram,
+            tag,
+            p.state
         );
     }
 
     Ok(())
 }
 
-fn inspect_port(port: u16, proc_manager: &mut ProcessManager) -> Result<(), String> {
-    let mut ports = scan_all_ports()?;
-    proc_manager.enrich_ports(&mut ports);
+fn inspect_port(
+    port: u16,
+    json: bool,
+    scanner: &dyn PortScanner,
+    controller: &mut dyn ProcessController,
+) -> Result<()> {
+    let mut ports = scanner.scan_all()?;
+    controller.enrich_ports(&mut ports);
 
     let matching: Vec<_> = ports.into_iter().filter(|p| p.port == port).collect();
+
+    if json {
+        println!("{}", serde_json::to_string_pretty(&matching)?);
+        return Ok(());
+    }
 
     if matching.is_empty() {
         println!("No process found on port {port}.");
@@ -103,23 +158,23 @@ fn inspect_port(port: u16, proc_manager: &mut ProcessManager) -> Result<(), Stri
 
     println!("\n=== Port {port} ===");
     for p in matching {
-        println!("• Protocol:    {}", p.protocol);
-        println!("• State:       {}", p.state);
-        println!("• Local IP:    {}", p.local_ip);
-        println!("• PID:         {}", p.pid);
+        println!("* Protocol:    {}", p.protocol);
+        println!("* State:       {}", p.state);
+        println!("* Local IP:    {}", p.local_ip);
+        println!("* PID:         {}", p.pid);
 
         if let Some(tag) = p.dev_tag {
-            println!("• Dev Tag:     [{tag}]");
+            println!("* Dev Tag:     [{tag}]");
         }
 
         if let Some(proc) = &p.process {
-            println!("• Process:     {}", proc.name);
-            println!("• Memory:      {}", proc.formatted_memory());
+            println!("* Process:     {}", proc.name);
+            println!("* Memory:      {}", proc.formatted_memory());
             if let Some(exe) = &proc.exe_path {
-                println!("• Path:        {}", exe);
+                println!("* Path:        {exe}");
             }
             if !proc.cmd_args.is_empty() {
-                println!("• Command:     {}", proc.cmd_args.join(" "));
+                println!("* Command:     {}", proc.cmd_args.join(" "));
             }
         }
         println!();
@@ -128,18 +183,19 @@ fn inspect_port(port: u16, proc_manager: &mut ProcessManager) -> Result<(), Stri
     Ok(())
 }
 
-fn kill_port_process(port: u16, force: bool, proc_manager: &mut ProcessManager) -> Result<(), String> {
-    let mut ports = scan_all_ports()?;
-    proc_manager.enrich_ports(&mut ports);
+fn kill_port_process(
+    port: u16,
+    force: bool,
+    scanner: &dyn PortScanner,
+    controller: &mut dyn ProcessController,
+) -> Result<()> {
+    let mut ports = scanner.scan_all()?;
+    controller.enrich_ports(&mut ports);
 
-    let target = ports.into_iter().find(|p| p.port == port);
-
-    let entry = match target {
-        Some(e) => e,
-        None => {
-            return Err(format!("No process found using port {port}."));
-        }
-    };
+    let entry = ports
+        .into_iter()
+        .find(|p| p.port == port)
+        .ok_or(PortGuardError::PortNotOccupied(port))?;
 
     let proc_name = entry
         .process
@@ -148,26 +204,20 @@ fn kill_port_process(port: u16, force: bool, proc_manager: &mut ProcessManager) 
         .unwrap_or_else(|| "unknown".to_string());
 
     if !force {
-        println!(
-            "Terminate process '{}' (PID {}) on port {}? [y/N]",
-            proc_name, entry.pid, port
+        let prompt = format!(
+            "Terminate process '{proc_name}' (PID {}) on port {port}?",
+            entry.pid
         );
-        let mut input = String::new();
-        std::io::stdin()
-            .read_line(&mut input)
-            .map_err(|e| e.to_string())?;
-
-        let input = input.trim().to_lowercase();
-        if input != "y" && input != "yes" && input != "s" && input != "sim" {
+        if !confirm_prompt(&prompt)? {
             println!("Operation cancelled.");
             return Ok(());
         }
     }
 
-    ProcessManager::kill_process(entry.pid)?;
+    controller.kill_process(entry.pid)?;
     println!(
-        "Process '{}' (PID {}) on port {} terminated.",
-        proc_name, entry.pid, port
+        "Process '{proc_name}' (PID {}) on port {port} terminated.",
+        entry.pid
     );
 
     Ok(())

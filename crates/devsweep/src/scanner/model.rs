@@ -1,8 +1,11 @@
 use chrono::{DateTime, Local};
+use serde::Serialize;
 use std::fmt;
 use std::path::PathBuf;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub use rusthub_core::format::{format_age, format_bytes};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 pub enum Ecosystem {
     Rust,
     Node,
@@ -51,7 +54,7 @@ impl fmt::Display for Ecosystem {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct ArtifactFolder {
     pub name: String,
     pub full_path: PathBuf,
@@ -60,7 +63,7 @@ pub struct ArtifactFolder {
     pub last_modified: Option<DateTime<Local>>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct ProjectInfo {
     pub id: String,
     pub name: String,
@@ -79,11 +82,7 @@ impl ProjectInfo {
         artifacts: Vec<ArtifactFolder>,
     ) -> Self {
         let total_size_bytes = artifacts.iter().map(|a| a.size_bytes).sum();
-        let last_modified = artifacts
-            .iter()
-            .filter_map(|a| a.last_modified)
-            .max();
-
+        let last_modified = artifacts.iter().filter_map(|a| a.last_modified).max();
         let id = format!("{}:{}", ecosystem.as_str(), root_path.display());
 
         Self {
@@ -105,7 +104,9 @@ impl ProjectInfo {
 
 #[derive(Debug, Clone)]
 pub enum ScanMessage {
-    Started { root: PathBuf },
+    Started {
+        root: PathBuf,
+    },
     ScanningDirectory(PathBuf),
     ProjectFound(Box<ProjectInfo>),
     Finished {
@@ -129,56 +130,4 @@ pub enum SortField {
 pub enum SortDirection {
     Ascending,
     Descending,
-}
-
-pub fn format_bytes(bytes: u64) -> String {
-    const KB: u64 = 1024;
-    const MB: u64 = KB * 1024;
-    const GB: u64 = MB * 1024;
-    const TB: u64 = GB * 1024;
-
-    if bytes >= TB {
-        format!("{:.2} TB", bytes as f64 / TB as f64)
-    } else if bytes >= GB {
-        format!("{:.2} GB", bytes as f64 / GB as f64)
-    } else if bytes >= MB {
-        format!("{:.1} MB", bytes as f64 / MB as f64)
-    } else if bytes >= KB {
-        format!("{:.1} KB", bytes as f64 / KB as f64)
-    } else {
-        format!("{} B", bytes)
-    }
-}
-
-pub fn format_age(date: Option<DateTime<Local>>) -> String {
-    match date {
-        Some(d) => {
-            let now = Local::now();
-            let duration = now.signed_duration_since(d);
-            let days = duration.num_days();
-
-            if days <= 0 {
-                let hours = duration.num_hours();
-                if hours <= 0 {
-                    let mins = duration.num_minutes();
-                    if mins <= 0 {
-                        "just now".to_string()
-                    } else {
-                        format!("{}m ago", mins)
-                    }
-                } else {
-                    format!("{}h ago", hours)
-                }
-            } else if days == 1 {
-                "yesterday".to_string()
-            } else if days < 30 {
-                format!("{}d ago", days)
-            } else if days < 365 {
-                format!("{}mo ago", days / 30)
-            } else {
-                format!("{}y ago", days / 365)
-            }
-        }
-        None => "unknown".to_string(),
-    }
 }

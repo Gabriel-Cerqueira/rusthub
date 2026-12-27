@@ -1,88 +1,97 @@
-use clap::{Args, Parser, Subcommand, ValueEnum};
+use clap::{Args, Subcommand, ValueEnum};
 use std::path::PathBuf;
 
-#[derive(Parser, Debug)]
-#[command(
-    name = "devsweep",
-    author = "Gabriel Cerqueira",
-    version,
-    about = "Fast, safe disk cleaner and visualizer for developer build caches and artifacts",
-    long_about = "DevSweep identifies disposable build artifacts across multiple programming ecosystems (Rust, Node, Python, Java, .NET, C/C++, Flutter, etc.) and safely reclaims disk space."
-)]
-pub struct Cli {
+/// Argumentos componiveis tanto no binario standalone quanto no Hub `rusthub sweep`.
+#[derive(Args, Debug, Clone)]
+pub struct DevSweepArgs {
     #[command(subcommand)]
-    pub command: Option<Commands>,
+    pub command: Option<DevSweepCommands>,
 
-    /// Path to scan when launching default TUI mode
+    /// Caminho alvo ao iniciar o modo TUI padrao
     #[arg(value_name = "PATH", global = false)]
     pub default_path: Option<PathBuf>,
 }
 
-#[derive(Subcommand, Debug)]
-pub enum Commands {
-    /// Launch the interactive terminal user interface (default)
+impl DevSweepArgs {
+    /// Retorna o caminho alvo caso deva abrir a TUI (`None` para `scan`/`clean`).
+    pub fn tui_path(&self) -> Option<PathBuf> {
+        match &self.command {
+            Some(DevSweepCommands::Tui(args)) => Some(args.path.clone()),
+            None => Some(
+                self.default_path
+                    .clone()
+                    .unwrap_or_else(|| PathBuf::from(".")),
+            ),
+            Some(DevSweepCommands::Scan(_) | DevSweepCommands::Clean(_)) => None,
+        }
+    }
+}
+
+#[derive(Subcommand, Debug, Clone)]
+pub enum DevSweepCommands {
+    /// Abre a interface interativa de terminal (padrao)
     Tui(PathArgs),
 
-    /// Scan directory and output formatted report to terminal
+    /// Executa varredura e exibe relatorio formatado no terminal
     Scan(ScanArgs),
 
-    /// Clean build artifacts directly from command line
+    /// Limpa artefatos de build diretamente pela linha de comando
     Clean(CleanArgs),
 }
 
-#[derive(Args, Debug)]
+#[derive(Args, Debug, Clone)]
 pub struct PathArgs {
-    /// Target directory to scan (defaults to current directory)
+    /// Diretorio alvo para varredura
     #[arg(value_name = "PATH", default_value = ".")]
     pub path: PathBuf,
 }
 
-#[derive(Args, Debug)]
+#[derive(Args, Debug, Clone)]
 pub struct ScanArgs {
-    /// Target directory to scan
+    /// Diretorio alvo para varredura
     #[arg(value_name = "PATH", default_value = ".")]
     pub path: PathBuf,
 
-    /// Filter by ecosystem
+    /// Filtra por ecossistema
     #[arg(short = 't', long = "type", value_enum)]
     pub ecosystem: Option<CliEcosystem>,
 
-    /// Minimum inactive days
+    /// Exibe apenas projetos inativos ha pelo menos N dias
     #[arg(long = "older-than", value_name = "DAYS")]
     pub older_than: Option<i64>,
 
-    /// Output format
+    /// Emite o relatorio em formato JSON estruturado
     #[arg(long = "json")]
     pub json: bool,
 }
 
-#[derive(Args, Debug)]
+#[derive(Args, Debug, Clone)]
 pub struct CleanArgs {
-    /// Target directory to scan and clean
+    /// Diretorio alvo para varredura e limpeza
     #[arg(value_name = "PATH", default_value = ".")]
     pub path: PathBuf,
 
-    /// Clean all discovered projects without prompting
+    /// Seleciona todos os projetos encontrados
     #[arg(short = 'a', long = "all")]
     pub all: bool,
 
-    /// Filter by ecosystem to clean
+    /// Filtra por ecossistema
     #[arg(short = 't', long = "type", value_enum)]
     pub ecosystem: Option<CliEcosystem>,
 
-    /// Clean only projects inactive for more than N days
+    /// Limpa apenas projetos inativos ha mais de N dias
     #[arg(long = "older-than", value_name = "DAYS")]
     pub older_than: Option<i64>,
 
-    /// Use permanent deletion instead of Recycle Bin
+    /// Usa exclusao permanente em vez da Lixeira do sistema
     #[arg(long = "permanent")]
     pub permanent: bool,
 
-    /// Dry run: simulate deletion without deleting files
+    /// Simula a limpeza sem modificar arquivos
     #[arg(long = "dry-run")]
     pub dry_run: bool,
 
-    /// Bypass confirmation prompt
+    /// Ignora prompt de confirmacao interativo
     #[arg(short = 'y', long = "yes")]
     pub yes: bool,
 }

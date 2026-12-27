@@ -1,37 +1,36 @@
-//! # Renderização de Componentes e Layout com Ratatui
-//!
-//! Este módulo contém todas as funções de desenho da interface gráfica do terminal.
-//!
-//! ### Conceitos Rust e Ratatui Demonstrados:
-//! 1. **Árvore de Layout Flexível (`Layout::split`)**:
-//!    - Divisão da tela em áreas retangulares (`Rect`) com restrições (`Constraint::Percentage`, `Constraint::Length`).
-//! 2. **Widget Composition & Stateful Scrolling**:
-//!    - Uso de `f.render_stateful_widget` com `TableState` para que a tabela acompanhe automaticamente
-//!      o cursor do usuário conforme navega por listas longas.
-//! 3. **Modais Sobrepostos (*Popup / Overlay*) com Feedback Visual em Tempo Real**:
-//!    - Modal de progresso animado durante a exclusão, com barra de progresso gráfica e spinner contínuo.
+//! Renderizacao `ratatui` do DevSweep dentro de qualquer `Rect`.
 
 use crate::cleaner::DeletionMethod;
-use crate::scanner::model::{format_age, format_bytes, Ecosystem, SortDirection, SortField};
-use crate::ui::app::{App, ModalState};
+use crate::scanner::model::{Ecosystem, SortDirection, SortField, format_age, format_bytes};
+use crate::tui::app::{App, ModalState};
 use ratatui::{
+    Frame,
     layout::{Alignment, Constraint, Direction, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{
-        Block, BorderType, Borders, Cell, Clear, Gauge, Paragraph, Row, Table, Wrap,
-    },
-    Frame,
+    widgets::{Block, BorderType, Borders, Cell, Clear, Gauge, Paragraph, Row, Table, Wrap},
 };
+use rusthub_tui::{Theme, centered_rect, widgets::render_keybindings_help_modal};
 
-/// Spinner com glifos braille para animação suave a 20 FPS.
 const SPINNER_FRAMES: &[&str] = &["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
-/// Função principal de renderização chamada a cada frame da TUI.
-pub fn render(f: &mut Frame, app: &mut App) {
-    let size = f.area();
+pub const KEYBINDINGS: &[(&str, &str)] = &[
+    ("Up / Down / j / k", "Navigate project list"),
+    ("PgUp / PgDown", "Jump page up/down"),
+    ("Space", "Toggle selection of highlighted project"),
+    ("a", "Toggle select all / deselect all"),
+    ("d / Delete", "Open clean confirmation dialog"),
+    ("s", "Cycle sort (Size -> Age -> Name -> Type)"),
+    ("f", "Filter by ecosystem (all 9 ecosystems)"),
+    ("/", "Live search query"),
+    ("r", "Restart directory scan"),
+    ("Esc", "Close modal / Clear search / Back"),
+    ("q", "Return to Hub / Quit"),
+];
 
-    // Divide a tela verticalmente: Header (3 linhas), Corpo Principal (resto), Rodapé (2 linhas)
+pub fn render(f: &mut Frame, app: &mut App, area: Rect) {
+    let theme = Theme::default();
+
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
@@ -39,25 +38,29 @@ pub fn render(f: &mut Frame, app: &mut App) {
             Constraint::Min(10),
             Constraint::Length(2),
         ])
-        .split(size);
+        .split(area);
 
-    render_header(f, app, chunks[0]);
-    render_body(f, app, chunks[1]);
-    render_footer(f, app, chunks[2]);
+    render_header(f, app, chunks[0], &theme);
+    render_body(f, app, chunks[1], &theme);
+    render_footer(f, app, chunks[2], &theme);
 
-    // Se houver algum modal ativo, ele é desenhado por cima da interface
     if let Some(modal) = app.active_modal {
         match modal {
-            ModalState::ConfirmDelete => render_confirm_modal(f, app, size),
-            ModalState::CleaningProgress => render_cleaning_progress_modal(f, app, size),
-            ModalState::Help => render_help_modal(f, size),
-            ModalState::FilterEcosystem => render_filter_modal(f, app, size),
+            ModalState::ConfirmDelete => render_confirm_modal(f, app, area),
+            ModalState::CleaningProgress => render_cleaning_progress_modal(f, app, area),
+            ModalState::Help => render_keybindings_help_modal(
+                f,
+                area,
+                "DevSweep Keybindings & Help",
+                KEYBINDINGS,
+                &theme,
+            ),
+            ModalState::FilterEcosystem => render_filter_modal(f, area, &theme),
         }
     }
 }
 
-/// Renderiza o cabeçalho superior com título, status da varredura/limpeza e resumo estatístico.
-fn render_header(f: &mut Frame, app: &App, area: Rect) {
+fn render_header(f: &mut Frame, app: &App, area: Rect, theme: &Theme) {
     let scan_status_span = if app.is_cleaning {
         let tick = app
             .clean_progress_info
@@ -66,7 +69,7 @@ fn render_header(f: &mut Frame, app: &App, area: Rect) {
             .unwrap_or(0);
         let spinner_char = SPINNER_FRAMES[tick % SPINNER_FRAMES.len()];
         Span::styled(
-            format!(" [{} CLEANING CACHES...] ", spinner_char),
+            format!(" [{spinner_char} CLEANING CACHES...] "),
             Style::default()
                 .fg(Color::LightRed)
                 .add_modifier(Modifier::BOLD),
@@ -83,70 +86,70 @@ fn render_header(f: &mut Frame, app: &App, area: Rect) {
             path_text
         };
         Span::styled(
-            format!(" [SCANNING: {}] ", truncated),
+            format!(" [SCANNING: {truncated}] "),
             Style::default()
-                .fg(Color::Yellow)
+                .fg(theme.warning)
                 .add_modifier(Modifier::BOLD),
         )
     } else {
         Span::styled(
-            format!(" [SCAN READY ({:.2}s)] ", app.elapsed_scan_millis as f64 / 1000.0),
-            Style::default().fg(Color::Green),
+            format!(
+                " [SCAN READY ({:.2}s)] ",
+                app.elapsed_scan_millis as f64 / 1000.0
+            ),
+            Style::default().fg(theme.success),
         )
     };
 
-    let total_found_str = format_bytes(app.total_scanned_bytes);
-    let selected_str = format_bytes(app.selected_bytes());
-    let freed_str = format_bytes(app.total_freed_bytes);
-
     let stats_line = Line::from(vec![
-        Span::styled(
-            " DevSweep ",
-            Style::default()
-                .fg(Color::Black)
-                .bg(Color::Cyan)
-                .add_modifier(Modifier::BOLD),
-        ),
+        Span::styled(" DevSweep ", theme.active_tab()),
         scan_status_span,
         Span::raw(" | Projects: "),
         Span::styled(
             format!("{}", app.projects.len()),
-            Style::default().fg(Color::Cyan),
+            Style::default().fg(theme.accent),
         ),
         Span::raw(" | Total Cache: "),
-        Span::styled(total_found_str, Style::default().fg(Color::Yellow)),
+        Span::styled(
+            format_bytes(app.total_scanned_bytes),
+            Style::default().fg(theme.warning),
+        ),
         Span::raw(" | Selected: "),
         Span::styled(
-            format!("{} ({})", app.selected_count(), selected_str),
+            format!(
+                "{} ({})",
+                app.selected_count(),
+                format_bytes(app.selected_bytes())
+            ),
             Style::default()
-                .fg(Color::Magenta)
+                .fg(theme.secondary)
                 .add_modifier(Modifier::BOLD),
         ),
         Span::raw(" | Freed: "),
-        Span::styled(freed_str, Style::default().fg(Color::Green)),
+        Span::styled(
+            format_bytes(app.total_freed_bytes),
+            Style::default().fg(theme.success),
+        ),
     ]);
 
     let block = Block::default()
         .borders(Borders::ALL)
-        .border_type(BorderType::Rounded)
-        .border_style(Style::default().fg(Color::DarkGray));
+        .border_type(theme.border_type)
+        .border_style(theme.border());
 
-    let header_para = Paragraph::new(stats_line).block(block);
-    f.render_widget(header_para, area);
+    f.render_widget(Paragraph::new(stats_line).block(block), area);
 }
 
-/// Divide a área principal horizontalmente em Tabela de Projetos (66%) e Painel Inspetor (34%).
-fn render_body(f: &mut Frame, app: &mut App, area: Rect) {
+fn render_body(f: &mut Frame, app: &mut App, area: Rect, theme: &Theme) {
     let body_chunks = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([Constraint::Percentage(66), Constraint::Percentage(34)])
         .split(area);
 
-    render_projects_table(f, app, body_chunks[0]);
-    render_inspector(f, app, body_chunks[1]);
+    render_projects_table(f, app, body_chunks[0], theme);
+    render_inspector(f, app, body_chunks[1], theme);
 }
 
-/// Mapeia cada ecossistema para sua identidade de cor primária.
 fn get_ecosystem_color(eco: Ecosystem) -> Color {
     match eco {
         Ecosystem::Rust => Color::Rgb(222, 100, 48),
@@ -161,18 +164,17 @@ fn get_ecosystem_color(eco: Ecosystem) -> Color {
     }
 }
 
-/// Renderiza a tabela interativa de projetos com auto-scroll integrado via `TableState`.
-fn render_projects_table(f: &mut Frame, app: &mut App, area: Rect) {
+fn render_projects_table(f: &mut Frame, app: &mut App, area: Rect, theme: &Theme) {
     let sort_indicator = match app.sort_direction {
         SortDirection::Ascending => "^",
         SortDirection::Descending => "v",
     };
 
     let sort_label = match app.sort_field {
-        SortField::Size => format!("Size {}", sort_indicator),
-        SortField::Age => format!("Age {}", sort_indicator),
-        SortField::Name => format!("Name {}", sort_indicator),
-        SortField::Ecosystem => format!("Type {}", sort_indicator),
+        SortField::Size => format!("Size {sort_indicator}"),
+        SortField::Age => format!("Age {sort_indicator}"),
+        SortField::Name => format!("Name {sort_indicator}"),
+        SortField::Ecosystem => format!("Type {sort_indicator}"),
     };
 
     let filter_label = if let Some(eco) = app.ecosystem_filter {
@@ -203,15 +205,9 @@ fn render_projects_table(f: &mut Frame, app: &mut App, area: Rect) {
 
     let header_cells = ["  ", "Type", "Project", "Artifacts", "Size", "Modified"]
         .iter()
-        .map(|h| {
-            Cell::from(*h).style(
-                Style::default()
-                    .fg(Color::Cyan)
-                    .add_modifier(Modifier::BOLD),
-            )
-        });
+        .map(|h| Cell::from(*h).style(theme.title()));
     let header_row = Row::new(header_cells)
-        .style(Style::default().bg(Color::Rgb(24, 28, 36)))
+        .style(Style::default().bg(theme.header_bg))
         .height(1);
 
     let rows: Vec<Row> = app
@@ -225,21 +221,19 @@ fn render_projects_table(f: &mut Frame, app: &mut App, area: Rect) {
             let eco_badge = proj.ecosystem.badge();
             let eco_color = get_ecosystem_color(proj.ecosystem);
 
-            let artifact_names: Vec<&str> = proj.artifacts.iter().map(|a| a.name.as_str()).collect();
+            let artifact_names: Vec<&str> =
+                proj.artifacts.iter().map(|a| a.name.as_str()).collect();
             let artifacts_str = artifact_names.join(", ");
-
-            let size_str = format_bytes(proj.total_size_bytes);
-            let age_str = format_age(proj.last_modified);
 
             let cells = vec![
                 Cell::from(Span::styled(
                     check_mark,
                     if is_selected {
                         Style::default()
-                            .fg(Color::Green)
+                            .fg(theme.success)
                             .add_modifier(Modifier::BOLD)
                     } else {
-                        Style::default().fg(Color::DarkGray)
+                        Style::default().fg(theme.muted)
                     },
                 )),
                 Cell::from(Span::styled(
@@ -249,15 +243,18 @@ fn render_projects_table(f: &mut Frame, app: &mut App, area: Rect) {
                 Cell::from(Span::raw(&proj.name)),
                 Cell::from(Span::styled(
                     artifacts_str,
-                    Style::default().fg(Color::DarkGray),
+                    Style::default().fg(theme.muted),
                 )),
                 Cell::from(Span::styled(
-                    size_str,
+                    format_bytes(proj.total_size_bytes),
                     Style::default()
-                        .fg(Color::Yellow)
+                        .fg(theme.warning)
                         .add_modifier(Modifier::BOLD),
                 )),
-                Cell::from(Span::styled(age_str, Style::default().fg(Color::Gray))),
+                Cell::from(Span::styled(
+                    format_age(proj.last_modified),
+                    Style::default().fg(Color::Gray),
+                )),
             ];
 
             Row::new(cells).height(1)
@@ -275,90 +272,92 @@ fn render_projects_table(f: &mut Frame, app: &mut App, area: Rect) {
 
     let table = Table::new(rows, widths)
         .header(header_row)
-        .row_highlight_style(
-            Style::default()
-                .bg(Color::Rgb(40, 50, 75))
-                .add_modifier(Modifier::BOLD),
-        )
+        .row_highlight_style(theme.highlight())
         .block(
             Block::default()
                 .title(title)
                 .borders(Borders::ALL)
-                .border_type(BorderType::Rounded)
+                .border_type(theme.border_type)
                 .border_style(if app.is_searching {
-                    Style::default().fg(Color::Yellow)
+                    Style::default().fg(theme.warning)
                 } else {
-                    Style::default().fg(Color::DarkGray)
+                    theme.border()
                 }),
         );
 
     f.render_stateful_widget(table, area, &mut app.table_state);
 }
 
-/// Renderiza o painel lateral com detalhes completos do projeto destacado.
-fn render_inspector(f: &mut Frame, app: &App, area: Rect) {
+fn render_inspector(f: &mut Frame, app: &App, area: Rect, theme: &Theme) {
     let block = Block::default()
         .title(" Project Details ")
         .borders(Borders::ALL)
-        .border_type(BorderType::Rounded)
-        .border_style(Style::default().fg(Color::DarkGray));
+        .border_type(theme.border_type)
+        .border_style(theme.border());
 
     let content: Vec<Line> = if let Some(proj) = app.current_selected_project() {
         let eco_color = get_ecosystem_color(proj.ecosystem);
 
         let mut lines = vec![
             Line::from(vec![
-                Span::styled("Name: ", Style::default().fg(Color::Cyan)),
+                Span::styled("Name: ", Style::default().fg(theme.accent)),
                 Span::styled(&proj.name, Style::default().add_modifier(Modifier::BOLD)),
             ]),
             Line::from(vec![
-                Span::styled("Ecosystem: ", Style::default().fg(Color::Cyan)),
+                Span::styled("Ecosystem: ", Style::default().fg(theme.accent)),
                 Span::styled(
                     proj.ecosystem.as_str(),
                     Style::default().fg(eco_color).add_modifier(Modifier::BOLD),
                 ),
             ]),
-            Line::from(vec![
-                Span::styled("Root Path: ", Style::default().fg(Color::Cyan)),
-            ]),
+            Line::from(vec![Span::styled(
+                "Root Path: ",
+                Style::default().fg(theme.accent),
+            )]),
             Line::from(vec![Span::styled(
                 proj.root_path.to_string_lossy().to_string(),
                 Style::default().fg(Color::Gray),
             )]),
             Line::from(vec![
-                Span::styled("Total Cache: ", Style::default().fg(Color::Cyan)),
+                Span::styled("Total Cache: ", Style::default().fg(theme.accent)),
                 Span::styled(
                     format_bytes(proj.total_size_bytes),
                     Style::default()
-                        .fg(Color::Yellow)
+                        .fg(theme.warning)
                         .add_modifier(Modifier::BOLD),
                 ),
             ]),
             Line::from(vec![
-                Span::styled("Last Inactive: ", Style::default().fg(Color::Cyan)),
+                Span::styled("Last Inactive: ", Style::default().fg(theme.accent)),
                 Span::styled(
                     format_age(proj.last_modified),
-                    Style::default().fg(Color::White),
+                    Style::default().fg(theme.text),
                 ),
             ]),
             Line::from(""),
             Line::from(Span::styled(
                 "--- Artifact Breakdown ---",
-                Style::default().fg(Color::DarkGray),
+                Style::default().fg(theme.muted),
             )),
         ];
 
         for art in &proj.artifacts {
-            let art_age = format_age(art.last_modified);
             lines.push(Line::from(vec![
-                Span::styled(format!(" - {}: ", art.name), Style::default().fg(Color::Green)),
                 Span::styled(
-                    format_bytes(art.size_bytes),
-                    Style::default().fg(Color::Yellow),
+                    format!(" - {}: ", art.name),
+                    Style::default().fg(theme.success),
                 ),
                 Span::styled(
-                    format!(" ({} files, {})", art.file_count, art_age),
-                    Style::default().fg(Color::DarkGray),
+                    format_bytes(art.size_bytes),
+                    Style::default().fg(theme.warning),
+                ),
+                Span::styled(
+                    format!(
+                        " ({} files, {})",
+                        art.file_count,
+                        format_age(art.last_modified)
+                    ),
+                    Style::default().fg(theme.muted),
                 ),
             ]));
         }
@@ -372,24 +371,27 @@ fn render_inspector(f: &mut Frame, app: &App, area: Rect) {
         ]
     };
 
-    let paragraph = Paragraph::new(content).block(block).wrap(Wrap { trim: false });
-    f.render_widget(paragraph, area);
+    f.render_widget(
+        Paragraph::new(content)
+            .block(block)
+            .wrap(Wrap { trim: false }),
+        area,
+    );
 }
 
-/// Renderiza a barra de atalhos e status na parte inferior do terminal.
-fn render_footer(f: &mut Frame, app: &App, area: Rect) {
+fn render_footer(f: &mut Frame, app: &App, area: Rect, theme: &Theme) {
     let status_text = if app.is_cleaning {
         "[Cleaning in progress... Please wait]"
-    } else if let Some((msg, _)) = &app.status_message {
-        msg.as_str()
     } else {
-        "[Space] Select | [A] All | [D] Clean | [S] Sort | [F] Filter | [/] Search | [R] Rescan | [?] Help | [Q] Quit"
+        app.status.latest().unwrap_or(
+            "[Space] Select | [A] All | [D] Clean | [S] Sort | [F] Filter | [/] Search | [R] Rescan | [?] Help | [Q] Back/Quit",
+        )
     };
 
     let p = Paragraph::new(status_text)
         .style(if app.is_cleaning {
             Style::default()
-                .fg(Color::Yellow)
+                .fg(theme.warning)
                 .add_modifier(Modifier::BOLD)
         } else {
             Style::default().fg(Color::Gray)
@@ -399,30 +401,8 @@ fn render_footer(f: &mut Frame, app: &App, area: Rect) {
     f.render_widget(p, area);
 }
 
-/// Utilitário para centralizar uma caixa flutuante/modal dentro da tela pai.
-fn centered_rect(percent_x: u16, percent_y: u16, r: Rect) -> Rect {
-    let popup_layout = Layout::default()
-        .direction(Direction::Vertical)
-        .constraints([
-            Constraint::Percentage((100 - percent_y) / 2),
-            Constraint::Percentage(percent_y),
-            Constraint::Percentage((100 - percent_y) / 2),
-        ])
-        .split(r);
-
-    Layout::default()
-        .direction(Direction::Horizontal)
-        .constraints([
-            Constraint::Percentage((100 - percent_x) / 2),
-            Constraint::Percentage(percent_x),
-            Constraint::Percentage((100 - percent_x) / 2),
-        ])
-        .split(popup_layout[1])[1]
-}
-
-/// Renderiza o modal de confirmação de exclusão.
 fn render_confirm_modal(f: &mut Frame, app: &App, area: Rect) {
-    let popup_area = centered_rect(60, 45, area);
+    let popup_area = centered_rect(60, 48, area);
     f.render_widget(Clear, popup_area);
 
     let count = if app.selected_count() > 0 {
@@ -439,14 +419,9 @@ fn render_confirm_modal(f: &mut Frame, app: &App, area: Rect) {
         0
     };
 
-    let method_text = match app.delete_method {
-        DeletionMethod::Trash => "Recycle Bin (Safe & Recoverable)",
-        DeletionMethod::Permanent => "Permanent Deletion (Non-recoverable)",
-    };
-
-    let method_color = match app.delete_method {
-        DeletionMethod::Trash => Color::Green,
-        DeletionMethod::Permanent => Color::Red,
+    let (method_text, method_color) = match app.delete_method {
+        DeletionMethod::Trash => ("Recycle Bin (Safe & Recoverable)", Color::Green),
+        DeletionMethod::Permanent => ("Permanent Deletion (Non-recoverable)", Color::Red),
     };
 
     let text = vec![
@@ -458,7 +433,7 @@ fn render_confirm_modal(f: &mut Frame, app: &App, area: Rect) {
         Line::from(vec![
             Span::raw("Projects to clean: "),
             Span::styled(
-                format!("{}", count),
+                format!("{count}"),
                 Style::default()
                     .fg(Color::Cyan)
                     .add_modifier(Modifier::BOLD),
@@ -478,14 +453,24 @@ fn render_confirm_modal(f: &mut Frame, app: &App, area: Rect) {
             Span::raw("Deletion Method: "),
             Span::styled(
                 method_text,
-                Style::default().fg(method_color).add_modifier(Modifier::BOLD),
+                Style::default()
+                    .fg(method_color)
+                    .add_modifier(Modifier::BOLD),
             ),
         ]),
         Line::from(""),
         Line::from(vec![
-            Span::styled("[T]", Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)),
+            Span::styled(
+                "[T]",
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            ),
             Span::raw(" Recycle Bin (Default)   "),
-            Span::styled("[P]", Style::default().fg(Color::Red).add_modifier(Modifier::BOLD)),
+            Span::styled(
+                "[P]",
+                Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
+            ),
             Span::raw(" Permanent Deletion"),
         ]),
         Line::from(""),
@@ -507,17 +492,17 @@ fn render_confirm_modal(f: &mut Frame, app: &App, area: Rect) {
         .border_type(BorderType::Double)
         .border_style(Style::default().fg(Color::Red));
 
-    let para = Paragraph::new(text)
-        .block(block)
-        .alignment(Alignment::Center)
-        .wrap(Wrap { trim: false });
-
-    f.render_widget(para, popup_area);
+    f.render_widget(
+        Paragraph::new(text)
+            .block(block)
+            .alignment(Alignment::Center)
+            .wrap(Wrap { trim: false }),
+        popup_area,
+    );
 }
 
-/// Renderiza o modal de progresso ao vivo durante a exclusão.
 fn render_cleaning_progress_modal(f: &mut Frame, app: &App, area: Rect) {
-    let popup_area = centered_rect(65, 40, area);
+    let popup_area = centered_rect(65, 42, area);
     f.render_widget(Clear, popup_area);
 
     let tick = app
@@ -555,7 +540,7 @@ fn render_cleaning_progress_modal(f: &mut Frame, app: &App, area: Rect) {
         .map(|p| p.bytes_freed_so_far)
         .unwrap_or(0);
 
-    let progress_ratio = (current_step as f64 / total_steps as f64).min(1.0).max(0.0);
+    let progress_ratio = (current_step as f64 / total_steps as f64).clamp(0.0, 1.0);
 
     let chunks = Layout::default()
         .direction(Direction::Vertical)
@@ -574,39 +559,44 @@ fn render_cleaning_progress_modal(f: &mut Frame, app: &App, area: Rect) {
         DeletionMethod::Permanent => "Permanently deleting from disk",
     };
 
-    let title_line = Line::from(vec![
-        Span::styled(
-            format!(" {} Cleaning Artifacts in Progress... ", spinner_char),
+    f.render_widget(
+        Paragraph::new(Line::from(vec![Span::styled(
+            format!(" {spinner_char} Cleaning Artifacts in Progress... "),
             Style::default()
                 .fg(Color::Yellow)
                 .add_modifier(Modifier::BOLD),
-        ),
-    ]);
-    f.render_widget(
-        Paragraph::new(title_line).alignment(Alignment::Center),
+        )]))
+        .alignment(Alignment::Center),
         chunks[0],
     );
 
     let gauge = Gauge::default()
-        .gauge_style(
-            Style::default()
-                .fg(Color::Cyan)
-                .bg(Color::Rgb(30, 35, 45)),
-        )
+        .gauge_style(Style::default().fg(Color::Cyan).bg(Color::Rgb(30, 35, 45)))
         .ratio(progress_ratio)
-        .label(format!("{}/{} ({}%)", current_step, total_steps, (progress_ratio * 100.0) as usize));
+        .label(format!(
+            "{current_step}/{total_steps} ({}%)",
+            (progress_ratio * 100.0) as usize
+        ));
     f.render_widget(gauge, chunks[1]);
 
     let details_lines = vec![
         Line::from(vec![
             Span::styled("Current Project: ", Style::default().fg(Color::DarkGray)),
-            Span::styled(project_name, Style::default().fg(Color::White).add_modifier(Modifier::BOLD)),
+            Span::styled(
+                project_name,
+                Style::default()
+                    .fg(Color::White)
+                    .add_modifier(Modifier::BOLD),
+            ),
             Span::styled("  |  Artifact: ", Style::default().fg(Color::DarkGray)),
             Span::styled(artifact_name, Style::default().fg(Color::Green)),
         ]),
         Line::from(vec![
             Span::styled("Freed so far: ", Style::default().fg(Color::DarkGray)),
-            Span::styled(format_bytes(freed_so_far), Style::default().fg(Color::Yellow)),
+            Span::styled(
+                format_bytes(freed_so_far),
+                Style::default().fg(Color::Yellow),
+            ),
             Span::styled("  |  Mode: ", Style::default().fg(Color::DarkGray)),
             Span::styled(method_str, Style::default().fg(Color::Gray)),
         ]),
@@ -616,12 +606,12 @@ fn render_cleaning_progress_modal(f: &mut Frame, app: &App, area: Rect) {
         chunks[2],
     );
 
-    let note_line = Line::from(Span::styled(
-        "Please wait, disk I/O in progress...",
-        Style::default().fg(Color::DarkGray),
-    ));
     f.render_widget(
-        Paragraph::new(note_line).alignment(Alignment::Center),
+        Paragraph::new(Line::from(Span::styled(
+            "Please wait, disk I/O in progress...",
+            Style::default().fg(Color::DarkGray),
+        )))
+        .alignment(Alignment::Center),
         chunks[3],
     );
 
@@ -633,61 +623,11 @@ fn render_cleaning_progress_modal(f: &mut Frame, app: &App, area: Rect) {
     f.render_widget(block, popup_area);
 }
 
-/// Renderiza o modal de ajuda com todos os atalhos de teclado.
-fn render_help_modal(f: &mut Frame, area: Rect) {
-    let popup_area = centered_rect(65, 60, area);
+fn render_filter_modal(f: &mut Frame, area: Rect, theme: &Theme) {
+    let popup_area = centered_rect(54, 52, area);
     f.render_widget(Clear, popup_area);
 
-    let shortcuts = vec![
-        ("Up / Down / j / k", "Navigate project list"),
-        ("PgUp / PgDown", "Jump page up/down"),
-        ("Space", "Toggle selection of highlighted project"),
-        ("a", "Toggle select all / deselect all"),
-        ("d / Delete", "Open clean confirmation dialog"),
-        ("s", "Cycle sort (Size -> Age -> Name -> Type)"),
-        ("f", "Filter by ecosystem"),
-        ("/", "Live search query"),
-        ("r", "Restart directory scan"),
-        ("Esc", "Close modal / Clear search"),
-        ("q", "Quit DevSweep"),
-    ];
-
-    let rows: Vec<Row> = shortcuts
-        .into_iter()
-        .map(|(key, desc)| {
-            Row::new(vec![
-                Cell::from(Span::styled(
-                    key,
-                    Style::default()
-                        .fg(Color::Cyan)
-                        .add_modifier(Modifier::BOLD),
-                )),
-                Cell::from(Span::raw(desc)),
-            ])
-        })
-        .collect();
-
-    let table = Table::new(
-        rows,
-        [Constraint::Percentage(35), Constraint::Percentage(65)],
-    )
-    .block(
-        Block::default()
-            .title(" Keyboard Shortcuts & Help ")
-            .borders(Borders::ALL)
-            .border_type(BorderType::Rounded)
-            .border_style(Style::default().fg(Color::Cyan)),
-    );
-
-    f.render_widget(table, popup_area);
-}
-
-/// Renderiza o seletor numérico de filtro por ecossistema.
-fn render_filter_modal(f: &mut Frame, _app: &App, area: Rect) {
-    let popup_area = centered_rect(50, 45, area);
-    f.render_widget(Clear, popup_area);
-
-    let options = vec![
+    let options = [
         ("0", "All Ecosystems (Clear Filter)"),
         ("1", "Rust (Cargo target)"),
         ("2", "Node.js (node_modules, .next, etc.)"),
@@ -696,31 +636,29 @@ fn render_filter_modal(f: &mut Frame, _app: &App, area: Rect) {
         ("5", ".NET / C# (bin, obj)"),
         ("6", "C / C++ / CMake (build, cmake-build-*)"),
         ("7", "Flutter / Dart (.dart_tool, build)"),
+        ("8", "Elixir (_build, deps)"),
+        ("9", "PHP / Composer (vendor)"),
     ];
 
     let rows: Vec<Row> = options
-        .into_iter()
+        .iter()
         .map(|(num, label)| {
             Row::new(vec![
                 Cell::from(Span::styled(
-                    format!("[{}]", num),
-                    Style::default().fg(Color::Yellow),
+                    format!("[{num}]"),
+                    Style::default().fg(theme.warning),
                 )),
-                Cell::from(Span::raw(label)),
+                Cell::from(Span::raw(*label)),
             ])
         })
         .collect();
 
-    let table = Table::new(
-        rows,
-        [Constraint::Length(6), Constraint::Percentage(80)],
-    )
-    .block(
+    let table = Table::new(rows, [Constraint::Length(6), Constraint::Percentage(85)]).block(
         Block::default()
-            .title(" Filter by Ecosystem (Press 0-7 or Esc) ")
+            .title(" Filter by Ecosystem (Press 0-9 or Esc) ")
             .borders(Borders::ALL)
-            .border_type(BorderType::Rounded)
-            .border_style(Style::default().fg(Color::Magenta)),
+            .border_type(theme.border_type)
+            .border_style(Style::default().fg(theme.secondary)),
     );
 
     f.render_widget(table, popup_area);

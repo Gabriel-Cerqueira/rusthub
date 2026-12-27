@@ -3,9 +3,9 @@ use crate::scanner::rules::match_ecosystems;
 use crate::scanner::size::calculate_folder_stats;
 use std::collections::HashSet;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
-use std::sync::Arc;
 use std::time::Instant;
 
 const IGNORED_DIR_NAMES: &[&str] = &[
@@ -22,11 +22,7 @@ const IGNORED_DIR_NAMES: &[&str] = &[
     "ProgramData",
 ];
 
-pub fn scan_path(
-    root: PathBuf,
-    sender: Sender<ScanMessage>,
-    cancel_flag: Arc<AtomicBool>,
-) {
+pub fn scan_path(root: PathBuf, sender: Sender<ScanMessage>, cancel_flag: Arc<AtomicBool>) {
     let start_time = Instant::now();
     let _ = sender.send(ScanMessage::Started { root: root.clone() });
 
@@ -40,12 +36,13 @@ pub fn scan_path(
         .follow_links(false)
         .process_read_dir(move |_depth, _path, _read_dir_state, children| {
             children.retain(|dir_entry_result| {
-                if let Ok(entry) = dir_entry_result {
-                    if let Some(name_str) = entry.file_name.to_str() {
-                        if IGNORED_DIR_NAMES.iter().any(|&ign| ign.eq_ignore_ascii_case(name_str)) {
-                            return false;
-                        }
-                    }
+                if let Ok(entry) = dir_entry_result
+                    && let Some(name_str) = entry.file_name.to_str()
+                    && IGNORED_DIR_NAMES
+                        .iter()
+                        .any(|&ign| ign.eq_ignore_ascii_case(name_str))
+                {
+                    return false;
                 }
                 true
             });
@@ -79,7 +76,9 @@ pub fn scan_path(
             continue;
         }
 
-        let dir_canonical = current_dir.canonicalize().unwrap_or_else(|_| current_dir.clone());
+        let dir_canonical = current_dir
+            .canonicalize()
+            .unwrap_or_else(|_| current_dir.clone());
         if visited_projects.contains(&dir_canonical) {
             continue;
         }

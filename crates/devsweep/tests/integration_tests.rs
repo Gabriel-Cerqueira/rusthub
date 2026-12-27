@@ -1,5 +1,5 @@
 use devsweep::cleaner::validate_artifact_safety;
-use devsweep::scanner::model::{format_bytes, Ecosystem};
+use devsweep::scanner::model::{Ecosystem, format_bytes};
 use devsweep::scanner::rules::{is_known_artifact_name, match_ecosystems};
 use std::fs::{self, File};
 use tempfile::tempdir;

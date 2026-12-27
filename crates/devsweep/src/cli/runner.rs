@@ -1,19 +1,34 @@
-use crate::cleaner::{clean_project, DeletionMethod};
+use crate::cleaner::{DeletionMethod, clean_project};
 use crate::cli::args::{CleanArgs, ScanArgs};
-use crate::scanner::model::{format_age, format_bytes, ProjectInfo, ScanMessage};
+use crate::scanner::model::{ProjectInfo, ScanMessage, format_age, format_bytes};
 use crate::scanner::walker::scan_path;
 use anyhow::Result;
 use chrono::Local;
-use std::io::{self, Write};
+use rusthub_core::prompt::confirm_prompt;
+use serde::Serialize;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::channel;
-use std::sync::Arc;
 use std::thread;
+
+#[derive(Debug, Serialize)]
+struct ScanReport {
+    root: PathBuf,
+    total_projects: usize,
+    total_reclaimable_bytes: u64,
+    elapsed_millis: u128,
+    projects: Vec<ProjectInfo>,
+}
 
 pub fn run_scan_command(args: ScanArgs) -> Result<()> {
     let target_path = canonicalize_path(args.path);
-    println!("Scanning for dev build caches in: {}", target_path.display());
+    if !args.json {
+        println!(
+            "Scanning for dev build caches in: {}",
+            target_path.display()
+        );
+    }
 
     let (tx, rx) = channel();
     let cancel = Arc::new(AtomicBool::new(false));
@@ -24,50 +39,66 @@ pub fn run_scan_command(args: ScanArgs) -> Result<()> {
     });
 
     let mut projects = Vec::new();
+    let mut elapsed_millis = 0u128;
     let filter_eco = args.ecosystem.map(|e| e.to_scanner_ecosystem());
 
     while let Ok(msg) = rx.recv() {
         match msg {
             ScanMessage::ProjectFound(p) => {
-                if let Some(ref eco) = filter_eco {
-                    if p.ecosystem != *eco {
-                        continue;
-                    }
+                if let Some(ref eco) = filter_eco
+                    && p.ecosystem != *eco
+                {
+                    continue;
                 }
 
-                if let Some(min_days) = args.older_than {
-                    if let Some(last_mod) = p.last_modified {
-                        let age_days = Local::now().signed_duration_since(last_mod).num_days();
-                        if age_days < min_days {
-                            continue;
-                        }
+                if let Some(min_days) = args.older_than
+                    && let Some(last_mod) = p.last_modified
+                {
+                    let age_days = Local::now().signed_duration_since(last_mod).num_days();
+                    if age_days < min_days {
+                        continue;
                     }
                 }
 
                 projects.push(*p);
             }
             ScanMessage::Finished {
-                total_bytes,
-                elapsed_millis,
+                elapsed_millis: elapsed,
                 ..
             } => {
-                println!();
-                render_scan_table(&projects);
-                println!(
-                    "\nTotal Reclaimable Space: {} across {} project(s) (Scanned in {:.2}s)",
-                    format_bytes(total_bytes),
-                    projects.len(),
-                    elapsed_millis as f64 / 1000.0
-                );
+                elapsed_millis = elapsed;
                 break;
             }
             ScanMessage::Error(err) => {
-                eprintln!("Scan error: {}", err);
+                eprintln!("Scan error: {err}");
                 break;
             }
             _ => {}
         }
     }
+
+    let filtered_bytes: u64 = projects.iter().map(|p| p.total_size_bytes).sum();
+
+    if args.json {
+        let report = ScanReport {
+            root: target_path,
+            total_projects: projects.len(),
+            total_reclaimable_bytes: filtered_bytes,
+            elapsed_millis,
+            projects,
+        };
+        println!("{}", serde_json::to_string_pretty(&report)?);
+        return Ok(());
+    }
+
+    println!();
+    render_scan_table(&projects);
+    println!(
+        "\nTotal Reclaimable Space: {} across {} project(s) (Scanned in {:.2}s)",
+        format_bytes(filtered_bytes),
+        projects.len(),
+        elapsed_millis as f64 / 1000.0
+    );
 
     Ok(())
 }
@@ -90,26 +121,24 @@ pub fn run_clean_command(args: CleanArgs) -> Result<()> {
     while let Ok(msg) = rx.recv() {
         match msg {
             ScanMessage::ProjectFound(p) => {
-                if let Some(ref eco) = filter_eco {
-                    if p.ecosystem != *eco {
-                        continue;
-                    }
+                if let Some(ref eco) = filter_eco
+                    && p.ecosystem != *eco
+                {
+                    continue;
                 }
 
-                if let Some(min_days) = args.older_than {
-                    if let Some(last_mod) = p.last_modified {
-                        let age_days = Local::now().signed_duration_since(last_mod).num_days();
-                        if age_days < min_days {
-                            continue;
-                        }
+                if let Some(min_days) = args.older_than
+                    && let Some(last_mod) = p.last_modified
+                {
+                    let age_days = Local::now().signed_duration_since(last_mod).num_days();
+                    if age_days < min_days {
+                        continue;
                     }
                 }
 
                 matching_projects.push(*p);
             }
-            ScanMessage::Finished { .. } => {
-                break;
-            }
+            ScanMessage::Finished { .. } => break,
             _ => {}
         }
     }
@@ -147,16 +176,9 @@ pub fn run_clean_command(args: CleanArgs) -> Result<()> {
         return Ok(());
     }
 
-    if !args.yes {
-        print!("\nProceed with deletion? [y/N]: ");
-        io::stdout().flush()?;
-        let mut input = String::new();
-        io::stdin().read_line(&mut input)?;
-        let trimmed = input.trim().to_lowercase();
-        if trimmed != "y" && trimmed != "yes" {
-            println!("Operation cancelled by user.");
-            return Ok(());
-        }
+    if !args.yes && !confirm_prompt("\nProceed with deletion?")? {
+        println!("Operation cancelled by user.");
+        return Ok(());
     }
 
     println!("\nCleaning build artifacts...");

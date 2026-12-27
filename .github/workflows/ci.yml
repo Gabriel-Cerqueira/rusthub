@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  check-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Format check
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+      - name: Tests
+        run: cargo test --workspace --all-features
+
+      - name: Docs
+        run: cargo doc --workspace --no-deps
+
+      - name: Fitness functions (dependency boundaries)
+        shell: pwsh
+        run: |
+          $pgTree = cargo tree -p portguard -e normal
+          if ($pgTree -match "devsweep") { throw "Violacao: portguard nao pode depender de devsweep" }
+          $dsTree = cargo tree -p devsweep -e normal
+          if ($dsTree -match "portguard") { throw "Violacao: devsweep nao pode depender de portguard" }
+          $coreTree = cargo tree -p rusthub-core -e normal
+          if ($coreTree -match "ratatui|crossterm") { throw "Violacao: rusthub-core nao pode depender de ratatui/crossterm" }
+
+      - name: Build release binaries
+        run: |
+          cargo build --release -p rusthub
+          cargo build --release -p portguard --features standalone
+          cargo build --release -p devsweep --features standalone

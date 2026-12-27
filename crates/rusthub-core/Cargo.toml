@@ -1,0 +1,15 @@
+[package]
+name = "rusthub-core"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Tipos, formatadores e utilitarios agnosticos de UI compartilhados no RustHub"
+
+[lints]
+workspace = true
+
+[dependencies]
+chrono.workspace = true
+serde.workspace = true

@@ -1,29 +1,35 @@
+//! Binario standalone do DevSweep (`cargo run -p devsweep --features standalone`).
+
 use anyhow::Result;
 use clap::Parser;
-use devsweep::cli::{self, Cli, Commands};
-use devsweep::ui::{run_tui, App};
-use std::path::PathBuf;
+use devsweep::cli::{self, DevSweepArgs, DevSweepCommands};
+use devsweep::tui::{App, run_tui};
+
+#[derive(Parser, Debug)]
+#[command(
+    name = "devsweep",
+    author = "Gabriel Cerqueira",
+    version,
+    about = "Fast, safe disk cleaner and visualizer for developer build caches and artifacts"
+)]
+struct StandaloneCli {
+    #[command(flatten)]
+    args: DevSweepArgs,
+}
 
 fn main() -> Result<()> {
-    let cli = Cli::parse();
+    let cli = StandaloneCli::parse();
 
-    match cli.command {
-        Some(Commands::Tui(args)) => {
-            let app = App::new(args.path);
-            run_tui(app)?;
-        }
-        Some(Commands::Scan(args)) => {
-            cli::run_scan_command(args)?;
-        }
-        Some(Commands::Clean(args)) => {
-            cli::run_clean_command(args)?;
-        }
+    match cli.args.command {
+        Some(DevSweepCommands::Scan(args)) => cli::run_scan_command(args),
+        Some(DevSweepCommands::Clean(args)) => cli::run_clean_command(args),
+        Some(DevSweepCommands::Tui(args)) => run_tui(App::new(args.path)),
         None => {
-            let target_path = cli.default_path.unwrap_or_else(|| PathBuf::from("."));
-            let app = App::new(target_path);
-            run_tui(app)?;
+            let path = cli
+                .args
+                .default_path
+                .unwrap_or_else(|| std::path::PathBuf::from("."));
+            run_tui(App::new(path))
         }
     }
-
-    Ok(())
 }

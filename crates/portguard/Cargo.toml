@@ -1,26 +1,38 @@
 [package]
 name = "portguard"
-version = "0.1.0"
-edition = "2024"
-authors = ["Gabriel Cerqueira <gabriel@example.com>"]
-description = "Guardião nativo de portas e processos de desenvolvimento no Windows"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Guardiao nativo de portas e processos de desenvolvimento no Windows"
+
+[lints]
+workspace = true
+
+[features]
+default = ["cli", "tui"]
+cli = ["dep:clap", "dep:serde_json"]
+tui = ["dep:ratatui", "dep:crossterm", "dep:rusthub-tui"]
+standalone = ["cli", "tui"]
 
 [dependencies]
-# Interface de terminal rica e interativa (TUI)
-ratatui = "0.29"
-crossterm = "0.28"
+rusthub-core.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+sysinfo.workspace = true
 
-# Parser de argumentos de linha de comando (CLI)
-clap = { version = "4.5", features = ["derive"] }
+clap = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+ratatui = { workspace = true, optional = true }
+crossterm = { workspace = true, optional = true }
+rusthub-tui = { workspace = true, optional = true }
 
-# Coleta de informações de processos do sistema operacional (RAM, nome, status)
-sysinfo = "0.33"
-
-# Chamadas nativas da API do Windows (IP Helper API e WinSock)
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.59", features = [
-    "Win32_Foundation",
-    "Win32_NetworkManagement_IpHelper",
-    "Win32_Networking_WinSock",
-    "Win32_System_Threading",
-] }
+windows-sys.workspace = true
+
+[[bin]]
+name = "portguard"
+path = "src/main.rs"
+required-features = ["standalone"]

@@ -1,0 +1,17 @@
+[package]
+name = "rusthub-tui"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Sessao RAII de terminal, tema, widgets e contrato TuiTool para o RustHub"
+
+[lints]
+workspace = true
+
+[dependencies]
+rusthub-core.workspace = true
+ratatui.workspace = true
+crossterm.workspace = true
+anyhow.workspace = true

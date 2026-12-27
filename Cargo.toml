@@ -1,0 +1,60 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/rusthub-core",
+    "crates/rusthub-tui",
+    "crates/portguard",
+    "crates/devsweep",
+    "bins/rusthub",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+authors = ["Gabriel Cerqueira"]
+license = "MIT"
+repository = "https://github.com/Gabriel-Cerqueira/rusthub"
+
+[workspace.dependencies]
+# Crates internas
+rusthub-core = { path = "crates/rusthub-core" }
+rusthub-tui = { path = "crates/rusthub-tui" }
+portguard = { path = "crates/portguard" }
+devsweep = { path = "crates/devsweep" }
+
+# UI e CLI compartilhadas
+ratatui = "0.29"
+crossterm = "0.28"
+clap = { version = "4.5", features = ["derive"] }
+
+# Erros e serializacao
+thiserror = "2.0"
+anyhow = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# Utilitarios de dominio e plataforma
+chrono = { version = "0.4", features = ["serde"] }
+sysinfo = "0.33"
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_Networking_WinSock",
+    "Win32_System_Threading",
+] }
+rayon = "1.10"
+jwalk = "0.8"
+trash = "5.2"
+
+# Testes
+tempfile = "3.17"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true

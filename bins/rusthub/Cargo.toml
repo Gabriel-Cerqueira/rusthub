@@ -1,0 +1,22 @@
+[package]
+name = "rusthub"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "RustHub - Suite modular de ferramentas Rust para desenvolvedores"
+
+[lints]
+workspace = true
+
+[dependencies]
+rusthub-core.workspace = true
+rusthub-tui.workspace = true
+portguard.workspace = true
+devsweep.workspace = true
+clap.workspace = true
+crossterm.workspace = true
+ratatui.workspace = true
+anyhow.workspace = true
+serde_json.workspace = true

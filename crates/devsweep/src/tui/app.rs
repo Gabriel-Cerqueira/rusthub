@@ -1,48 +1,27 @@
-//! # Gerenciador de Estado da Aplicação TUI
-//!
-//! Este módulo gerencia o estado completo da interface de terminal do DevSweep:
-//! lista de projetos descobertos, filtros ativos, ordenação, seleção de itens,
-//! controle do cursor e execução assíncrona de limpezas com feedback visual contínuo.
-//!
-//! ### Conceitos Rust Demonstrados:
-//! 1. **Padrão State Machine & Single Source of Truth**:
-//!    - Todos os estados da UI residem na struct `App`.
-//!    - `filtered_indices: Vec<usize>` atua como uma visão projetada (índices que apontam para `projects`),
-//!      evitando duplicação de instâncias de `ProjectInfo`.
-//! 2. **`try_recv()` para I/O e Deleção Não-Bloqueante**:
-//!    - As operações pesadas de I/O (varredura e exclusão na Lixeira) rodam em threads separadas,
-//!      enviando mensagens por canais MPSC enquanto a TUI renderiza a 60 FPS com animação e barra de progresso.
-//! 3. **`TableState` para Auto-Scroll**:
-//!    - Gerencia automaticamente a janela visível da tabela conforme o cursor se move para baixo ou para cima.
+//! Gerenciador de estado da TUI do DevSweep com varredura e limpeza assincronas.
 
-use crate::cleaner::{clean_projects_threaded, CleanMessage, DeletionMethod};
+use crate::cleaner::{CleanMessage, DeletionMethod, clean_projects_threaded};
 use crate::scanner::model::{
-    format_bytes, Ecosystem, ProjectInfo, ScanMessage, SortDirection, SortField,
+    Ecosystem, ProjectInfo, ScanMessage, SortDirection, SortField, format_bytes,
 };
 use crate::scanner::walker::scan_path;
-use chrono::Local;
 use ratatui::widgets::TableState;
+use rusthub_tui::StatusToast;
 use std::collections::HashSet;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 
-/// Estados possíveis de modais e caixas de diálogo sobrepostas na tela.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ModalState {
-    /// Modal de confirmação de exclusão dos projetos selecionados
     ConfirmDelete,
-    /// Modal de progresso visual com spinner e barra de status durante a exclusão
     CleaningProgress,
-    /// Modal de ajuda com atalhos de teclado
     Help,
-    /// Modal de seleção rápida de filtro por ecossistema
     FilterEcosystem,
 }
 
-/// Informações de progresso em tempo real da exclusão de artefatos.
 #[derive(Debug, Clone)]
 pub struct CleanProgressInfo {
     pub project_name: String,
@@ -53,72 +32,43 @@ pub struct CleanProgressInfo {
     pub spinner_tick: usize,
 }
 
-/// Estrutura central que guarda todo o estado da interface gráfica do terminal.
 pub struct App {
-    /// Diretório raiz configurado para a varredura
     pub root_path: PathBuf,
-    /// Lista master de todos os projetos identificados
     pub projects: Vec<ProjectInfo>,
-    /// Índices dos projetos em `projects` que passam pelos critérios atuais de filtro e ordenação
     pub filtered_indices: Vec<usize>,
-    /// Conjunto de IDs de projetos marcados pelo usuário com checkbox `[x]`
     pub selected_ids: HashSet<String>,
-    /// Posição do cursor/linha destacada na visualização atual
     pub cursor_index: usize,
-    /// Estado da tabela do Ratatui para auto-scroll e controle de offset de visualização
     pub table_state: TableState,
 
-    /// Termo digitado na barra de busca ao vivo
     pub search_query: String,
-    /// Indica se o modo de digitação de busca está ativo
     pub is_searching: bool,
 
-    /// Campo atualmente usado para ordenação (Tamanho, Idade, Nome, Ecossistema)
     pub sort_field: SortField,
-    /// Direção da ordenação (Crescente / Decrescente)
     pub sort_direction: SortDirection,
-    /// Filtro restritivo de ecossistema (opcional)
     pub ecosystem_filter: Option<Ecosystem>,
 
-    /// Mensagem temporária exibida na barra de status inferior (com timestamp de expiração)
-    pub status_message: Option<(String, chrono::DateTime<chrono::Local>)>,
-    /// Indica se uma thread de varredura está em execução em segundo plano
+    pub status: StatusToast,
     pub is_scanning: bool,
-    /// Último diretório visitado pela varredura (para indicador ao vivo)
     pub current_scanning_dir: Option<PathBuf>,
-    /// Flag atômica compartilhada para solicitar cancelamento da varredura
     pub scan_cancel: Arc<AtomicBool>,
-    /// Canal receptor de mensagens de varredura
     pub scan_rx: Receiver<ScanMessage>,
-    /// Canal transmissor de mensagens de varredura
     pub scan_tx: Sender<ScanMessage>,
 
-    /// Indica se uma operação de limpeza de arquivos está em andamento
     pub is_cleaning: bool,
-    /// Dados de progresso da limpeza em execução
     pub clean_progress_info: Option<CleanProgressInfo>,
-    /// Canal receptor de mensagens de limpeza
     pub clean_rx: Receiver<CleanMessage>,
-    /// Canal transmissor de mensagens de limpeza
     pub clean_tx: Sender<CleanMessage>,
 
-    /// Modal ativo na tela (se houver)
     pub active_modal: Option<ModalState>,
-    /// Método de exclusão configurado (Lixeira vs Permanente)
     pub delete_method: DeletionMethod,
 
-    /// Total de bytes de cache encontrados na varredura
     pub total_scanned_bytes: u64,
-    /// Total de bytes de cache liberados durante a sessão
     pub total_freed_bytes: u64,
-    /// Duração da última varredura em milissegundos
     pub elapsed_scan_millis: u128,
-    /// Flag para sinalizar encerramento gracioso do programa
     pub should_quit: bool,
 }
 
 impl App {
-    /// Inicializa uma nova sessão da TUI e dispara a primeira varredura em segundo plano.
     pub fn new(root_path: PathBuf) -> Self {
         let (scan_tx, scan_rx) = channel();
         let (clean_tx, clean_rx) = channel();
@@ -127,7 +77,7 @@ impl App {
         table_state.select(Some(0));
 
         let mut app = Self {
-            root_path: root_path.clone(),
+            root_path,
             projects: Vec::new(),
             filtered_indices: Vec::new(),
             selected_ids: HashSet::new(),
@@ -138,7 +88,7 @@ impl App {
             sort_field: SortField::Size,
             sort_direction: SortDirection::Descending,
             ecosystem_filter: None,
-            status_message: None,
+            status: StatusToast::new(),
             is_scanning: false,
             current_scanning_dir: None,
             scan_cancel,
@@ -160,7 +110,6 @@ impl App {
         app
     }
 
-    /// Dispara uma nova varredura assíncrona da árvore de diretórios.
     pub fn start_scan(&mut self) {
         if self.is_scanning {
             self.scan_cancel.store(true, Ordering::Relaxed);
@@ -188,7 +137,6 @@ impl App {
         });
     }
 
-    /// Processa mensagens pendentes enviadas pela thread de varredura.
     pub fn process_scan_messages(&mut self) {
         while let Ok(msg) = self.scan_rx.try_recv() {
             match msg {
@@ -212,7 +160,7 @@ impl App {
                     self.current_scanning_dir = None;
                     self.total_scanned_bytes = total_bytes;
                     self.elapsed_scan_millis = elapsed_millis;
-                    self.set_status(format!(
+                    self.status.set(format!(
                         "Scan finished in {:.2}s. Found {} projects ({})",
                         elapsed_millis as f64 / 1000.0,
                         total_projects,
@@ -222,13 +170,12 @@ impl App {
                 }
                 ScanMessage::Error(err) => {
                     self.is_scanning = false;
-                    self.set_status(format!("Scan error: {}", err));
+                    self.status.set(format!("Scan error: {err}"));
                 }
             }
         }
     }
 
-    /// Processa mensagens pendentes emitidas pela thread assíncrona de limpeza.
     pub fn process_clean_messages(&mut self) {
         if let Some(ref mut progress) = self.clean_progress_info {
             progress.spinner_tick = progress.spinner_tick.wrapping_add(1);
@@ -263,10 +210,7 @@ impl App {
                         spinner_tick: tick,
                     });
                 }
-                CleanMessage::ArtifactCleaned {
-                    project_id,
-                    result,
-                } => {
+                CleanMessage::ArtifactCleaned { project_id, result } => {
                     if result.success {
                         self.total_freed_bytes += result.bytes_freed;
                         self.total_scanned_bytes =
@@ -276,9 +220,9 @@ impl App {
                             progress.bytes_freed_so_far += result.bytes_freed;
                         }
 
-                        // Remove artefato do projeto em memória
                         if let Some(proj) = self.projects.iter_mut().find(|p| p.id == project_id) {
-                            proj.artifacts.retain(|a| a.full_path != result.artifact_path);
+                            proj.artifacts
+                                .retain(|a| a.full_path != result.artifact_path);
                             proj.recalculate_totals();
                         }
                     }
@@ -292,7 +236,6 @@ impl App {
                     self.clean_progress_info = None;
                     self.active_modal = None;
 
-                    // Remove projetos que ficaram sem nenhum artefato
                     self.projects.retain(|p| !p.artifacts.is_empty());
                     self.selected_ids.clear();
                     self.reapply_filter_and_sort();
@@ -303,7 +246,7 @@ impl App {
                     };
 
                     if failed_count > 0 {
-                        self.set_status(format!(
+                        self.status.set(format!(
                             "Cleaned {} projects ({}), but {} had errors ({})",
                             deleted_count,
                             format_bytes(total_freed),
@@ -311,7 +254,7 @@ impl App {
                             target_name
                         ));
                     } else {
-                        self.set_status(format!(
+                        self.status.set(format!(
                             "Successfully cleaned {} projects. Freed {} ({})",
                             deleted_count,
                             format_bytes(total_freed),
@@ -323,12 +266,6 @@ impl App {
         }
     }
 
-    /// Atualiza a mensagem na barra de status inferior.
-    pub fn set_status<S: Into<String>>(&mut self, msg: S) {
-        self.status_message = Some((msg.into(), Local::now()));
-    }
-
-    /// Filtra e reordena a lista de visualização com base na busca, filtro de ecossistema e ordenação ativa.
     pub fn reapply_filter_and_sort(&mut self) {
         let query = self.search_query.trim().to_lowercase();
         let eco_filter = self.ecosystem_filter;
@@ -338,10 +275,10 @@ impl App {
             .iter()
             .enumerate()
             .filter(|(_, p)| {
-                if let Some(ref eco) = eco_filter {
-                    if p.ecosystem != *eco {
-                        return false;
-                    }
+                if let Some(ref eco) = eco_filter
+                    && p.ecosystem != *eco
+                {
+                    return false;
                 }
 
                 if !query.is_empty() {
@@ -365,7 +302,6 @@ impl App {
             .map(|(idx, _)| idx)
             .collect();
 
-        // Ordenação
         let sort_field = self.sort_field;
         let sort_dir = self.sort_direction;
         let projects_ref = &self.projects;
@@ -376,11 +312,7 @@ impl App {
 
             let ord = match sort_field {
                 SortField::Size => a.total_size_bytes.cmp(&b.total_size_bytes),
-                SortField::Age => {
-                    let a_age = a.last_modified;
-                    let b_age = b.last_modified;
-                    a_age.cmp(&b_age)
-                }
+                SortField::Age => a.last_modified.cmp(&b.last_modified),
                 SortField::Name => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
                 SortField::Ecosystem => a.ecosystem.as_str().cmp(b.ecosystem.as_str()),
             };
@@ -404,7 +336,6 @@ impl App {
         }
     }
 
-    /// Alterna a seleção do projeto atualmente sob o cursor.
     pub fn toggle_selection_current(&mut self) {
         if let Some(&proj_idx) = self.filtered_indices.get(self.cursor_index) {
             let proj = &self.projects[proj_idx];
@@ -416,7 +347,6 @@ impl App {
         }
     }
 
-    /// Seleciona ou desmarca todos os projetos atualmente visíveis no filtro.
     pub fn toggle_select_all(&mut self) {
         let all_selected = self
             .filtered_indices
@@ -434,7 +364,6 @@ impl App {
         }
     }
 
-    /// Retorna a soma em bytes dos projetos selecionados.
     pub fn selected_bytes(&self) -> u64 {
         self.projects
             .iter()
@@ -443,12 +372,10 @@ impl App {
             .sum()
     }
 
-    /// Retorna a quantidade de projetos selecionados.
     pub fn selected_count(&self) -> usize {
         self.selected_ids.len()
     }
 
-    /// Retorna a referência ao projeto sob o cursor.
     pub fn current_selected_project(&self) -> Option<&ProjectInfo> {
         self.filtered_indices
             .get(self.cursor_index)
@@ -463,7 +390,8 @@ impl App {
     }
 
     pub fn move_cursor_down(&mut self) {
-        if !self.filtered_indices.is_empty() && self.cursor_index + 1 < self.filtered_indices.len() {
+        if !self.filtered_indices.is_empty() && self.cursor_index + 1 < self.filtered_indices.len()
+        {
             self.cursor_index += 1;
             self.table_state.select(Some(self.cursor_index));
         }
@@ -478,12 +406,12 @@ impl App {
 
     pub fn move_cursor_page_down(&mut self, page_size: usize) {
         if !self.filtered_indices.is_empty() {
-            self.cursor_index = (self.cursor_index + page_size).min(self.filtered_indices.len() - 1);
+            self.cursor_index =
+                (self.cursor_index + page_size).min(self.filtered_indices.len() - 1);
             self.table_state.select(Some(self.cursor_index));
         }
     }
 
-    /// Alterna ciclicamente o modo de ordenação (Tamanho -> Idade -> Nome -> Ecossistema).
     pub fn cycle_sort(&mut self) {
         match (self.sort_field, self.sort_direction) {
             (SortField::Size, SortDirection::Descending) => {
@@ -512,7 +440,6 @@ impl App {
         self.reapply_filter_and_sort();
     }
 
-    /// Dispara a exclusão física ou envio para a lixeira dos projetos selecionados em segundo plano.
     pub fn execute_deletion(&mut self) {
         if self.is_cleaning {
             return;

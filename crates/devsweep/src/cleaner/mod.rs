@@ -1,46 +1,33 @@
 //! # Motor de Limpeza Segura de Artefatos
 //!
-//! Este módulo implementa a lógica de validação de segurança e deleção de diretórios de build.
-//!
-//! ### Princípios de Segurança Implementados:
-//! 1. **Defesa em Profundidade (*Defense in Depth*)**: Nenhuma deleção é efetuada sem antes
-//!    passar por 4 checagens atômicas em `validate_artifact_safety`.
-//! 2. **Prevenção de Path Traversal & Root Deletion**: Garante que o caminho do artefato
-//!    seja estritamente um descendente da raiz do projeto e nunca a própria raiz.
-//! 3. **Integração com a Lixeira do Windows (`trash`)**: Por padrão, utiliza a API do Windows
-//!    (`SHFileOperation` / `IFileOperation`) para que arquivos possam ser recuperados na Lixeira.
-//! 4. **Progresso Concorrente**: Notifica cada etapa de limpeza através de canais `mpsc::Sender`.
+//! Implementa validacao defensiva e exclusao segura (Lixeira por padrao) de pastas de build.
 
+use crate::error::SafetyError;
 use crate::scanner::model::{ArtifactFolder, ProjectInfo};
 use crate::scanner::rules::is_known_artifact_name;
-use anyhow::{bail, Context, Result};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 
-/// Método escolhido para a exclusão dos arquivos.
+/// Metodo escolhido para a exclusao dos arquivos.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DeletionMethod {
-    /// Move os arquivos para a Lixeira do Sistema Operacional (Permite restauração)
+    /// Move os arquivos para a Lixeira do sistema operacional (permite restauracao).
     Trash,
-    /// Remove os arquivos definitivamente do disco usando `std::fs::remove_dir_all`
+    /// Remove os arquivos definitivamente do disco usando `std::fs::remove_dir_all`.
     Permanent,
 }
 
-/// Resultado detalhado de uma operação de limpeza de artefato individual.
+/// Resultado detalhado de uma operacao de limpeza de artefato individual.
 #[derive(Debug, Clone)]
 pub struct CleanResult {
-    /// Caminho do artefato processado
     pub artifact_path: PathBuf,
-    /// Quantidade de bytes liberados com sucesso nesta operação
     pub bytes_freed: u64,
-    /// Indica se a operação obteve êxito
     pub success: bool,
-    /// Mensagem de erro caso a operação tenha falhado
     pub error: Option<String>,
 }
 
-/// Mensagens assíncronas emitidas durante a exclusão em segundo plano.
+/// Mensagens assincronas emitidas durante a exclusao em segundo plano.
 #[derive(Debug, Clone)]
 pub enum CleanMessage {
     CleaningArtifact {
@@ -61,42 +48,39 @@ pub enum CleanMessage {
     },
 }
 
-/// Validador rigoroso de segurança contra deleções acidentais.
-///
-/// Retorna `Ok(())` se o caminho for comprovadamente um artefato seguro, ou `Err` com a violação encontrada.
-pub fn validate_artifact_safety(project_root: &Path, artifact_path: &Path) -> Result<()> {
+/// Validador tipado de seguranca contra exclusoes acidentais.
+pub fn validate_artifact_safety(
+    project_root: &Path,
+    artifact_path: &Path,
+) -> Result<(), SafetyError> {
     if !artifact_path.exists() {
-        bail!("Artifact directory does not exist: {}", artifact_path.display());
+        return Err(SafetyError::NotFound(artifact_path.to_path_buf()));
     }
 
     if !artifact_path.starts_with(project_root) {
-        bail!(
-            "Security violation: artifact '{}' is outside project root '{}'",
-            artifact_path.display(),
-            project_root.display()
-        );
+        return Err(SafetyError::OutsideProjectRoot {
+            artifact: artifact_path.to_path_buf(),
+            root: project_root.to_path_buf(),
+        });
     }
 
     if artifact_path == project_root {
-        bail!("Security violation: cannot delete the project root directory itself");
+        return Err(SafetyError::CannotDeleteRoot(artifact_path.to_path_buf()));
     }
 
     let folder_name = artifact_path
         .file_name()
         .and_then(|n| n.to_str())
-        .context("Invalid folder name")?;
+        .ok_or_else(|| SafetyError::InvalidFolderName(artifact_path.to_path_buf()))?;
 
     if !is_known_artifact_name(folder_name) {
-        bail!(
-            "Security violation: '{}' is not recognized as a disposable build artifact folder",
-            folder_name
-        );
+        return Err(SafetyError::UnknownArtifact(folder_name.to_string()));
     }
 
     Ok(())
 }
 
-/// Executa a limpeza de um artefato individual aplicando as validações de segurança.
+/// Executa a limpeza de um artefato individual aplicando as validacoes de seguranca.
 pub fn clean_artifact(
     project_root: &Path,
     artifact: &ArtifactFolder,
@@ -115,26 +99,27 @@ pub fn clean_artifact(
     }
 
     let delete_op = match method {
-        DeletionMethod::Trash => trash::delete(&artifact.full_path)
-            .map_err(|e| anyhow::anyhow!("Trash operation failed: {}", e)),
+        DeletionMethod::Trash => {
+            trash::delete(&artifact.full_path).map_err(|e| format!("Trash operation failed: {e}"))
+        }
         DeletionMethod::Permanent => fs::remove_dir_all(&artifact.full_path)
-            .map_err(|e| anyhow::anyhow!("Permanent deletion failed: {}", e)),
+            .map_err(|e| format!("Permanent deletion failed: {e}")),
     };
 
     match delete_op {
-        Ok(_) => {
+        Ok(()) => {
             result.bytes_freed = artifact.size_bytes;
             result.success = true;
         }
         Err(err) => {
-            result.error = Some(err.to_string());
+            result.error = Some(err);
         }
     }
 
     result
 }
 
-/// Executa a limpeza de todos os artefatos vinculados a um determinado projeto de forma síncrona.
+/// Executa a limpeza de todos os artefatos vinculados a um projeto de forma sincrona.
 pub fn clean_project(project: &ProjectInfo, method: DeletionMethod) -> Vec<CleanResult> {
     project
         .artifacts
