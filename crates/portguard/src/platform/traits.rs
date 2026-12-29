@@ -1,4 +1,4 @@
-//! Contratos de abstracao do sistema operacional para descoberta de portas e processos.
+//! Contratos de abstração do sistema operacional para descoberta de portas e processos.
 
 use crate::domain::{PortEntry, PortState};
 use crate::error::PortGuardError;
@@ -18,7 +18,7 @@ pub trait PortScanner: Send {
     }
 }
 
-/// Contrato para inspecao e encerramento de processos.
+/// Contrato para inspeção e encerramento de processos.
 pub trait ProcessController: Send {
     /// Atualiza o snapshot interno e enriquece as entradas de porta com metadados de processo.
     fn enrich_ports(&mut self, ports: &mut [PortEntry]);

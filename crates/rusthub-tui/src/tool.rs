@@ -1,10 +1,10 @@
-//! Contrato Microkernel para ferramentas plugaveis no Hub TUI do RustHub.
+//! Contrato Microkernel para ferramentas plugáveis no Hub TUI do RustHub.
 
 use crossterm::event::KeyEvent;
 use ratatui::{Frame, layout::Rect};
 use rusthub_core::ToolDescriptor;
 
-/// Acao devolvida por uma ferramenta ao Hub apos processar um evento de teclado.
+/// Ação devolvida por uma ferramenta ao Hub após processar um evento de teclado.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToolAction {
     /// Continua na ferramenta ativa sem acao especial do Hub.
@@ -17,12 +17,12 @@ pub enum ToolAction {
     QuitApp,
 }
 
-/// Contrato minimo para qualquer ferramenta ser hospedada dentro do Hub TUI.
+/// Contrato mínimo para qualquer ferramenta ser hospedada dentro do Hub TUI.
 pub trait TuiTool {
-    /// Retorna os metadados estaticos da ferramenta.
+    /// Retorna os metadados estáticos da ferramenta.
     fn descriptor(&self) -> ToolDescriptor;
 
-    /// Chamado em cada tick do loop principal para drenar canais `mpsc` e animar progresso.
+    /// Chamado a cada tick do loop principal para drenar canais `mpsc` e animar progresso.
     fn tick(&mut self);
 
     /// Renderiza a interface da ferramenta dentro de `area` (ja descontada a barra do Hub).
@@ -31,8 +31,8 @@ pub trait TuiTool {
     /// Processa um evento de teclado quando esta ferramenta esta em foco.
     fn handle_key(&mut self, key: KeyEvent) -> ToolAction;
 
-    /// Indica se a ferramenta esta capturando texto ou exibindo modal bloqueante.
-    /// Quando `true`, o Hub nao intercepta atalhos de troca de aba.
+    /// Indica se a ferramenta está capturando texto ou exibindo modal bloqueante.
+    /// Quando `true`, o Hub não intercepta atalhos de troca de aba.
     fn captures_input(&self) -> bool {
         false
     }

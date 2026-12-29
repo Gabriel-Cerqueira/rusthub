@@ -1,8 +1,8 @@
 //! # `rusthub-core`
 //!
-//! Camada de fundacao agnostica de interface grafica do **RustHub**.
-//! Contem descritores de ferramentas, formatadores compartilhados e helpers de prompt CLI.
-//! Por regra arquitetural, esta crate nunca deve depender de `ratatui` ou `crossterm`.
+//! Camada base do **RustHub**, independente de interface gráfica.
+//! Reúne descritores de ferramentas, formatadores de texto e prompts de confirmação CLI.
+//! Por regra de arquitetura, esta crate nunca deve depender de `ratatui` ou `crossterm`.
 
 pub mod descriptor;
 pub mod format;

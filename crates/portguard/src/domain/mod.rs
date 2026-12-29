@@ -1,4 +1,4 @@
-//! Modelos de dominio e classificacao automatica de tags de desenvolvimento.
+//! Modelos de domínio e classificação automática de tags de desenvolvimento.
 
 pub mod model;
 pub mod tags;

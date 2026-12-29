@@ -1,6 +1,6 @@
 //! # Motor de Limpeza Segura de Artefatos
 //!
-//! Implementa validacao defensiva e exclusao segura (Lixeira por padrao) de pastas de build.
+//! Implementa validação defensiva e exclusão segura (Lixeira por padrão) de pastas de build.
 
 use crate::error::SafetyError;
 use crate::scanner::model::{ArtifactFolder, ProjectInfo};
@@ -9,16 +9,16 @@ use rusthub_fs::{DeleteMethod, delete_entry};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 
-/// Metodo escolhido para a exclusao dos arquivos.
+/// Método escolhido para a exclusão dos arquivos.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DeletionMethod {
-    /// Move os arquivos para a Lixeira do sistema operacional (permite restauracao).
+    /// Move os arquivos para a Lixeira do sistema operacional (permite restauração).
     Trash,
     /// Remove os arquivos definitivamente do disco usando `std::fs::remove_dir_all`.
     Permanent,
 }
 
-/// Resultado detalhado de uma operacao de limpeza de artefato individual.
+/// Resultado detalhado de uma operação de limpeza de artefato individual.
 #[derive(Debug, Clone)]
 pub struct CleanResult {
     pub artifact_path: PathBuf,
@@ -27,7 +27,7 @@ pub struct CleanResult {
     pub error: Option<String>,
 }
 
-/// Mensagens assincronas emitidas durante a exclusao em segundo plano.
+/// Mensagens assíncronas emitidas durante a exclusão em segundo plano.
 #[derive(Debug, Clone)]
 pub enum CleanMessage {
     CleaningArtifact {
@@ -48,7 +48,7 @@ pub enum CleanMessage {
     },
 }
 
-/// Validador tipado de seguranca contra exclusoes acidentais.
+/// Validador tipado de segurança contra exclusões acidentais.
 pub fn validate_artifact_safety(
     project_root: &Path,
     artifact_path: &Path,
@@ -80,7 +80,7 @@ pub fn validate_artifact_safety(
     Ok(())
 }
 
-/// Executa a limpeza de um artefato individual aplicando as validacoes de seguranca.
+/// Executa a limpeza de um artefato individual aplicando as validações de segurança.
 pub fn clean_artifact(
     project_root: &Path,
     artifact: &ArtifactFolder,
@@ -116,7 +116,7 @@ pub fn clean_artifact(
     result
 }
 
-/// Executa a limpeza de todos os artefatos vinculados a um projeto de forma sincrona.
+/// Executa a limpeza de todos os artefatos vinculados a um projeto de forma síncrona.
 pub fn clean_project(project: &ProjectInfo, method: DeletionMethod) -> Vec<CleanResult> {
     project
         .artifacts

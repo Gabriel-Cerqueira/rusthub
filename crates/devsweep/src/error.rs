@@ -1,9 +1,9 @@
-//! Erros tipados de seguranca e operacao do DevSweep.
+//! Erros tipados de segurança e operação do DevSweep.
 
 use std::path::PathBuf;
 use thiserror::Error;
 
-/// Violacao detectada pelas checagens defensivas antes de excluir um artefato.
+/// Violação detectada pelas checagens defensivas antes de excluir um artefato.
 #[derive(Debug, Error)]
 pub enum SafetyError {
     #[error("Diretorio do artefato nao existe: {0}")]
@@ -22,7 +22,7 @@ pub enum SafetyError {
     UnknownArtifact(String),
 }
 
-/// Erros de alto nivel do dominio DevSweep.
+/// Erros de alto nível do domínio DevSweep.
 #[derive(Debug, Error)]
 pub enum DevSweepError {
     #[error(transparent)]

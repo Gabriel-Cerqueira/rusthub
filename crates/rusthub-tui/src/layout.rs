@@ -1,8 +1,8 @@
-//! Helpers de layout reutilizaveis para modais e paineis.
+//! Helpers de layout reutilizáveis para modais e painéis.
 
 use ratatui::layout::{Constraint, Direction, Layout, Rect};
 
-/// Calcula uma area retangular centralizada dentro de `r` com base em percentuais (`0..=100`).
+/// Calcula uma área retangular centralizada dentro de `r` com base em percentuais (`0..=100`).
 pub fn centered_rect(percent_x: u16, percent_y: u16, r: Rect) -> Rect {
     let clamped_x = percent_x.min(100);
     let clamped_y = percent_y.min(100);

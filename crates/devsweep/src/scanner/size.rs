@@ -1,3 +1,5 @@
+//! Cálculo de tamanho e data mais recente de pastas de build via `rusthub-fs`.
+
 use std::path::Path;
 
 pub use rusthub_fs::FolderStats;

@@ -1,8 +1,8 @@
-//! Utilitario compartilhado para confirmacao interativa na CLI (`[y/N]`).
+//! Helper compartilhado para confirmação interativa no terminal (`[y/N]`).
 
 use std::io::{self, Write};
 
-/// Solicita confirmacao ao usuario via `stdin`, aceitando `"y"`, `"yes"`, `"s"` ou `"sim"`.
+/// Pede confirmação via `stdin`, aceitando `"y"`, `"yes"`, `"s"` ou `"sim"`.
 pub fn confirm_prompt(message: &str) -> io::Result<bool> {
     print!("{message} [y/N]: ");
     io::stdout().flush()?;
@@ -12,7 +12,7 @@ pub fn confirm_prompt(message: &str) -> io::Result<bool> {
     Ok(is_affirmative(&input))
 }
 
-/// Avalia se a resposta textual representa confirmacao positiva.
+/// Verifica se a resposta digitada representa confirmação positiva.
 pub fn is_affirmative(raw: &str) -> bool {
     matches!(
         raw.trim().to_lowercase().as_str(),

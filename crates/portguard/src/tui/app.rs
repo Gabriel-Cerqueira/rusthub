@@ -1,4 +1,4 @@
-//! Estado interativo da TUI do PortGuard com projecao por indices e backends injetaveis.
+//! Estado interativo da TUI do PortGuard com projeção por índices e backends injetáveis.
 
 use crate::domain::PortEntry;
 use crate::platform::{
@@ -24,7 +24,7 @@ pub enum AppMode {
 /// Estado completo da interface PortGuard.
 pub struct PortGuardApp {
     pub raw_ports: Vec<PortEntry>,
-    /// Indices em `raw_ports` que satisfazem o filtro atual (evita clonar `PortEntry`).
+    /// Índices em `raw_ports` que satisfazem o filtro atual (evita clonar `PortEntry`).
     pub filtered_indices: Vec<usize>,
     pub selected_index: usize,
     pub table_state: TableState,
@@ -53,7 +53,7 @@ impl PortGuardApp {
         )
     }
 
-    /// Inicializa o PortGuard com backends customizados (ideal para testes unitarios).
+    /// Inicializa o PortGuard com backends customizados (ideal para testes unitários).
     pub fn with_backends(
         scanner: Box<dyn PortScanner>,
         controller: Box<dyn ProcessController>,

@@ -1,8 +1,8 @@
-//! Mensagens temporarias expiraveis exibidas na barra de status.
+//! Mensagens temporárias com tempo de expiração exibidas na barra de status.
 
 use std::time::{Duration, Instant};
 
-/// Armazena a ultima mensagem de status junto ao instante de criacao.
+/// Armazena a última mensagem de status junto ao instante de criação.
 #[derive(Debug, Default)]
 pub struct StatusToast {
     inner: Option<(String, Instant)>,

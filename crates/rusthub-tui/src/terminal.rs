@@ -11,7 +11,7 @@ use std::sync::Once;
 
 static PANIC_HOOK_ONCE: Once = Once::new();
 
-/// Sessao ativa do terminal em raw mode e tela alternativa.
+/// Sessão ativa do terminal em raw mode e tela alternativa.
 ///
 /// Ao sair de escopo (`Drop`), restaura automaticamente o estado normal do terminal
 /// e exibe novamente o cursor.
@@ -20,7 +20,7 @@ pub struct TerminalSession {
 }
 
 impl TerminalSession {
-    /// Entra em raw mode, ativa a tela alternativa e garante restauracao mesmo em caso de panico.
+    /// Entra em raw mode, ativa a tela alternativa e garante restauração mesmo em caso de pânico.
     pub fn enter() -> Result<Self> {
         install_panic_hook();
 
@@ -33,7 +33,7 @@ impl TerminalSession {
         Ok(Self { terminal })
     }
 
-    /// Retorna referencia mutavel ao terminal `ratatui` para desenhar frames.
+    /// Retorna referência mutável ao terminal `ratatui` para desenhar frames.
     pub fn terminal_mut(&mut self) -> &mut Terminal<CrosstermBackend<Stdout>> {
         &mut self.terminal
     }

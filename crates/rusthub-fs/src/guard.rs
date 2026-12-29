@@ -1,10 +1,10 @@
-//! Validacao de fronteira de caminho para impedir exclusoes fora da raiz autorizada.
+//! Validação de fronteira de caminho para impedir exclusões fora da raiz autorizada.
 
 use crate::reparse::is_reparse_point;
 use std::path::{Path, PathBuf};
 use thiserror::Error;
 
-/// Erros de seguranca ao validar um caminho candidato a operacoes destrutivas.
+/// Erros de segurança ao validar um caminho candidato a operações destrutivas.
 #[derive(Debug, Error)]
 pub enum PathGuardError {
     #[error("Caminho nao encontrado: {0}")]
@@ -35,7 +35,7 @@ impl PathGuard {
         &self.root
     }
 
-    /// Valida que `candidate` existe, nao e reparse point e e descendente estrito da raiz.
+    /// Valida que `candidate` existe, não é reparse point e está estritamente dentro da raiz.
     pub fn validate_child(&self, candidate: &Path) -> Result<(), PathGuardError> {
         if std::fs::symlink_metadata(candidate).is_err() {
             return Err(PathGuardError::NotFound(candidate.to_path_buf()));

@@ -1,3 +1,5 @@
+//! Modelos de dados do scanner de projetos e artefatos do DevSweep.
+
 use chrono::{DateTime, Local};
 use serde::Serialize;
 use std::fmt;

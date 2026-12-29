@@ -1,21 +1,21 @@
-//! Metadados estaticos e formatos de saida padrao para ferramentas do RustHub.
+//! Metadados estáticos e formatos de saída padrão para as ferramentas do RustHub.
 
 use serde::Serialize;
 
-/// Metadados estaticos exibidos no Hub TUI, na CLI (`rusthub tools`) e nos modais de ajuda.
+/// Metadados exibidos no Hub TUI, na listagem CLI (`rusthub tools`) e na ajuda.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct ToolDescriptor {
-    /// Identificador curto usado em subcomandos CLI (ex.: `"ports"`, `"sweep"`).
+    /// Identificador curto usado como subcomando na CLI (ex.: `"ports"`, `"sweep"`).
     pub id: &'static str,
-    /// Nome amigavel exibido em abas e cabecalhos (ex.: `"PortGuard"`, `"DevSweep"`).
+    /// Nome amigável exibido nas abas e cabeçalhos (ex.: `"PortGuard"`, `"DevSweep"`).
     pub display_name: &'static str,
-    /// Descricao concisa de uma linha.
+    /// Resumo curto de uma linha sobre o propósito da ferramenta.
     pub summary: &'static str,
-    /// Versao da ferramenta (tipicamente `env!("CARGO_PKG_VERSION")`).
+    /// Versão da ferramenta (normalmente `env!("CARGO_PKG_VERSION")`).
     pub version: &'static str,
 }
 
-/// Formato de saida padrao para comandos CLI nao interativos.
+/// Formato de saída padrão para comandos não interativos na CLI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum OutputFormat {
     #[default]

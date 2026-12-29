@@ -1,6 +1,6 @@
-//! Inferencia de tags automaticas para servicos e runtimes de desenvolvimento.
+//! Inferência de tags automáticas para serviços e runtimes de desenvolvimento.
 
-/// Infere uma tag amigavel com base na porta e no nome opcional do processo.
+/// Infere uma tag amigável com base na porta e no nome opcional do processo.
 pub fn infer_dev_tag(port: u16, process_name: Option<&str>) -> Option<&'static str> {
     let name_lower = process_name.map(|n| n.to_lowercase()).unwrap_or_default();
 

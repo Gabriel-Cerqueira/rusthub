@@ -1,4 +1,4 @@
-//! Renderizacao `ratatui` do DevSweep dentro de qualquer `Rect`.
+//! Renderização `ratatui` do DevSweep dentro de qualquer `Rect`.
 
 use crate::cleaner::DeletionMethod;
 use crate::scanner::model::{Ecosystem, SortDirection, SortField, format_age, format_bytes};

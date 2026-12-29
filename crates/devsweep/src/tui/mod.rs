@@ -1,4 +1,4 @@
-//! Integracao do DevSweep com o contrato `TuiTool` e runner standalone.
+//! Integração do DevSweep com o contrato `TuiTool` e runner standalone.
 
 pub mod app;
 pub mod events;

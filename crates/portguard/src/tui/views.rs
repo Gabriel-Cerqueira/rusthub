@@ -1,4 +1,4 @@
-//! Renderizacao `ratatui` do painel PortGuard dentro de qualquer `Rect`.
+//! Renderização `ratatui` do painel PortGuard dentro de qualquer `Rect`.
 
 use crate::tui::app::{AppMode, PortGuardApp};
 use ratatui::{
@@ -21,7 +21,7 @@ pub const KEYBINDINGS: &[(&str, &str)] = &[
     ("q / Esc", "Return to Hub / Quit"),
 ];
 
-/// Renderiza o frame completo do PortGuard dentro da area `area`.
+/// Renderiza o frame completo do PortGuard dentro da área `area`.
 pub fn render(frame: &mut Frame, app: &mut PortGuardApp, area: Rect) {
     let theme = Theme::default();
     let has_filter = app.mode == AppMode::Filtering || !app.filter_input.is_empty();

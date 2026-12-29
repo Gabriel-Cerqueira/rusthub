@@ -1,8 +1,8 @@
-//! Erros tipados de dominio e plataforma do PortGuard.
+//! Erros tipados de domínio e plataforma do PortGuard.
 
 use thiserror::Error;
 
-/// Erros recuperaveis produzidos durante varredura ou gerenciamento de processos.
+/// Erros recuperáveis produzidos durante a varredura ou encerramento de processos.
 #[derive(Debug, Error)]
 pub enum PortGuardError {
     #[error("Falha na API Win32 `{api}` (codigo {code})")]

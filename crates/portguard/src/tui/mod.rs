@@ -1,4 +1,4 @@
-//! Integracao do PortGuard com o contrato `TuiTool` e runner standalone.
+//! Integração do PortGuard com o contrato `TuiTool` e runner standalone.
 
 pub mod app;
 pub mod views;

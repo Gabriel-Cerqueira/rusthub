@@ -1,3 +1,5 @@
+//! Varredura paralela de diretórios com cancelamento cooperativo e envio de progresso via `mpsc`.
+
 use crate::scanner::model::{ArtifactFolder, ProjectInfo, ScanMessage};
 use crate::scanner::rules::match_ecosystems;
 use crate::scanner::size::calculate_folder_stats;

@@ -1,3 +1,5 @@
+//! Regras de detecção de ecossistemas (arquivos indicadores e pastas de cache).
+
 use crate::scanner::model::Ecosystem;
 use std::path::Path;
 

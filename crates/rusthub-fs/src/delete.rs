@@ -1,4 +1,4 @@
-//! Exclusao segura de arquivos e pastas com classificacao de erros em uso/permissao.
+//! Exclusão segura de arquivos e pastas, classificando itens em uso ou sem permissão.
 
 use crate::reparse::is_reparse_point;
 use std::fs;
@@ -6,7 +6,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use thiserror::Error;
 
-/// Estrategia de remocao no sistema de arquivos.
+/// Estratégia de remoção no sistema de arquivos.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DeleteMethod {
     /// Remove diretamente do disco (`remove_file` / `remove_dir_all`).
@@ -34,7 +34,7 @@ pub enum DeleteError {
     Other { path: PathBuf, message: String },
 }
 
-/// Remove um arquivo ou diretorio, bloqueando reparse points e classificando travas de uso.
+/// Remove um arquivo ou diretório, bloqueando reparse points e classificando arquivos travados.
 pub fn delete_entry(path: &Path, method: DeleteMethod) -> Result<(), DeleteError> {
     let meta = fs::symlink_metadata(path).map_err(|e| classify_io_error(path, &e))?;
 

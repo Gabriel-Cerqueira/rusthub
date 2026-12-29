@@ -1,4 +1,4 @@
-//! Gerenciador de estado da TUI do DevSweep com varredura e limpeza assincronas.
+//! Gerenciador de estado da TUI do DevSweep com varredura e limpeza assíncronas.
 
 use crate::cleaner::{CleanMessage, DeletionMethod, clean_projects_threaded};
 use crate::scanner::model::{

@@ -1,4 +1,4 @@
-//! Registro central de ferramentas plugadas no RustHub com lazy initialization.
+//! Registro central de ferramentas plugadas no RustHub com carregamento sob demanda.
 
 use rusthub_core::ToolDescriptor;
 use rusthub_tui::TuiTool;
@@ -6,8 +6,8 @@ use std::path::PathBuf;
 
 /// Entrada de uma ferramenta registrada no Hub.
 ///
-/// A instancia TUI so e criada quando o usuario abre a ferramenta pela primeira vez,
-/// evitando scans de disco ou de rede desnecessarios na inicializacao do Hub.
+/// A instância TUI só é criada quando o usuário abre a ferramenta pela primeira vez,
+/// evitando varreduras de disco ou de rede desnecessárias na abertura do Hub.
 pub struct ToolEntry {
     pub descriptor: ToolDescriptor,
     factory: Box<dyn FnMut() -> Box<dyn TuiTool>>,
@@ -46,12 +46,12 @@ impl ToolEntry {
     }
 }
 
-/// Retorna apenas os descritores estaticos (usado em `rusthub tools`).
+/// Retorna apenas os metadados estáticos (usado em `rusthub tools`).
 pub fn registered_descriptors() -> Vec<ToolDescriptor> {
     vec![portguard::DESCRIPTOR, devsweep::DESCRIPTOR]
 }
 
-/// Cria o registro completo de ferramentas disponiveis no Hub TUI.
+/// Cria o registro completo de ferramentas disponíveis no Hub TUI.
 pub fn build_registry(sweep_initial_path: Option<PathBuf>) -> Vec<ToolEntry> {
     let sweep_path = sweep_initial_path.unwrap_or_else(|| PathBuf::from("."));
 

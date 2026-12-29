@@ -1,8 +1,8 @@
 //! # `portguard`
 //!
-//! Utilitario modular para inspecao e gerenciamento de portas TCP/UDP e processos de
+//! Utilitário modular para inspeção e gerenciamento de portas TCP/UDP e processos de
 //! desenvolvimento. Pode ser usado como biblioteca, integrado ao Hub do **RustHub** ou
-//! compilado como binario standalone (`--features standalone`).
+//! compilado como binário standalone (`--features standalone`).
 
 pub mod domain;
 pub mod error;

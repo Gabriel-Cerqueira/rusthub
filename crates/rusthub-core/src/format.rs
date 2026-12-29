@@ -1,8 +1,8 @@
-//! Formatadores reutilizaveis de tamanhos em bytes e idades relativas.
+//! Formatadores reutilizáveis para tamanhos em bytes e idades relativas.
 
 use chrono::{DateTime, Local};
 
-/// Formata uma quantidade de bytes em string legivel (ex.: `"500 B"`, `"1.0 KB"`, `"3.00 GB"`).
+/// Formata uma quantidade de bytes em texto legível (ex.: `"500 B"`, `"1.0 KB"`, `"3.00 GB"`).
 pub fn format_bytes(bytes: u64) -> String {
     const KB: u64 = 1024;
     const MB: u64 = KB * 1024;

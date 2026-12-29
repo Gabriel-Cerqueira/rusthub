@@ -1,4 +1,4 @@
-//! Calculo paralelo de tamanho, contagem de arquivos e data de modificacao mais recente.
+//! Cálculo paralelo de tamanho, contagem de arquivos e data de modificação mais recente.
 
 use crate::reparse::is_reparse_point;
 use chrono::{DateTime, Local};
@@ -6,7 +6,7 @@ use std::fs;
 use std::path::Path;
 use std::time::SystemTime;
 
-/// Estatisticas agregadas de uma pasta ou arquivo.
+/// Estatísticas agregadas de uma pasta ou arquivo.
 #[derive(Debug, Clone, Default)]
 pub struct FolderStats {
     pub size_bytes: u64,

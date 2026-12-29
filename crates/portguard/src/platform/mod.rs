@@ -1,4 +1,4 @@
-//! Selecao de implementacao de plataforma (`windows` nativo ou fallback generico).
+//! Seleção de implementação de plataforma (`windows` nativo ou fallback genérico).
 
 pub mod traits;
 

@@ -1,6 +1,6 @@
 //! Adaptador nativo Windows usando IP Helper API (`windows-sys`) e `sysinfo`.
 //!
-//! Este e o unico modulo de todo o workspace autorizado a utilizar `unsafe` para FFI Win32.
+//! Este é o único módulo do workspace autorizado a utilizar `unsafe` para FFI Win32.
 
 #![allow(unsafe_code)]
 
@@ -48,7 +48,7 @@ impl WindowsPortScanner {
     fn scan_tcp_ipv4() -> Result<Vec<PortEntry>, PortGuardError> {
         let mut buffer_size: u32 = 0;
 
-        // SAFETY: chamada de dimensionamento com ponteiro nulo conforme contrato Win32.
+        // SAFETY: chamada de dimensionamento com ponteiro nulo conforme contrato da Win32 API.
         unsafe {
             let _ = GetExtendedTcpTable(
                 std::ptr::null_mut(),
@@ -64,13 +64,14 @@ impl WindowsPortScanner {
             return Ok(Vec::new());
         }
 
+        // Vec<u8> explícito garante passo em bytes (sem anotação, cast::<u32>() inferiria Vec<u32>).
         let mut buffer: Vec<u8> = Vec::new();
         let mut succeeded = false;
 
         for _ in 0..MAX_BUFFER_RETRIES {
             buffer.resize(buffer_size as usize, 0);
 
-            // SAFETY: `buffer` possui exatamente `buffer_size` bytes gravaveis.
+            // SAFETY: `buffer` possui exatamente `buffer_size` bytes graváveis.
             let result = unsafe {
                 GetExtendedTcpTable(
                     buffer.as_mut_ptr().cast(),
@@ -106,7 +107,7 @@ impl WindowsPortScanner {
             return Ok(Vec::new());
         }
 
-        // SAFETY: `buffer` contem ao menos `size_of::<u32>()` bytes.
+        // SAFETY: `buffer` contém ao menos `size_of::<u32>()` bytes.
         let num_entries =
             unsafe { std::ptr::read_unaligned(buffer.as_ptr().cast::<u32>()) } as usize;
         let max_entries =
@@ -139,7 +140,7 @@ impl WindowsPortScanner {
     fn scan_udp_ipv4() -> Result<Vec<PortEntry>, PortGuardError> {
         let mut buffer_size: u32 = 0;
 
-        // SAFETY: chamada de dimensionamento com ponteiro nulo conforme contrato Win32.
+        // SAFETY: chamada de dimensionamento com ponteiro nulo conforme contrato da Win32 API.
         unsafe {
             let _ = GetExtendedUdpTable(
                 std::ptr::null_mut(),
@@ -155,13 +156,14 @@ impl WindowsPortScanner {
             return Ok(Vec::new());
         }
 
+        // Vec<u8> explícito garante passo em bytes (sem anotação, cast::<u32>() inferiria Vec<u32>).
         let mut buffer: Vec<u8> = Vec::new();
         let mut succeeded = false;
 
         for _ in 0..MAX_BUFFER_RETRIES {
             buffer.resize(buffer_size as usize, 0);
 
-            // SAFETY: `buffer` possui exatamente `buffer_size` bytes gravaveis.
+            // SAFETY: `buffer` possui exatamente `buffer_size` bytes graváveis.
             let result = unsafe {
                 GetExtendedUdpTable(
                     buffer.as_mut_ptr().cast(),
@@ -197,7 +199,7 @@ impl WindowsPortScanner {
             return Ok(Vec::new());
         }
 
-        // SAFETY: `buffer` contem ao menos `size_of::<u32>()` bytes.
+        // SAFETY: `buffer` contém ao menos `size_of::<u32>()` bytes.
         let num_entries =
             unsafe { std::ptr::read_unaligned(buffer.as_ptr().cast::<u32>()) } as usize;
         let max_entries =
@@ -293,8 +295,8 @@ impl ProcessController for WindowsProcessController {
             return Err(PortGuardError::SystemIdleProtected);
         }
 
-        // SAFETY: `OpenProcess` devolve handle nulo em falha; quando valido,
-        // `TerminateProcess` e `CloseHandle` operam sobre esse handle uma unica vez.
+        // SAFETY: `OpenProcess` devolve handle nulo em falha; quando válido,
+        // `TerminateProcess` e `CloseHandle` operam sobre esse handle uma única vez.
         unsafe {
             let handle = OpenProcess(PROCESS_TERMINATE, FALSE, pid);
             if handle.is_null() {

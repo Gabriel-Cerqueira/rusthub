@@ -1,7 +1,7 @@
 //! # `devsweep`
 //!
 //! Scanner e limpador seguro de artefatos de build multiecossistema.
-//! Integravel ao Hub do **RustHub** e compilavel como binario standalone (`--features standalone`).
+//! Integrável ao Hub do **RustHub** e compilável como binário standalone (`--features standalone`).
 
 pub mod cleaner;
 pub mod error;

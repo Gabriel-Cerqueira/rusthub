@@ -21,7 +21,7 @@ impl fmt::Display for Protocol {
     }
 }
 
-/// Estado de conexao TCP/UDP.
+/// Estado de conexão TCP/UDP.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub enum PortState {
     Listening,
@@ -54,13 +54,13 @@ pub struct ProcessInfo {
 }
 
 impl ProcessInfo {
-    /// Formata o consumo de memoria reutilizando `rusthub_core::format::format_bytes`.
+    /// Formata o consumo de memória reutilizando `rusthub_core::format::format_bytes`.
     pub fn formatted_memory(&self) -> String {
         format_bytes(self.memory_bytes)
     }
 }
 
-/// Entrada representando uma porta ativa e seu processo proprietario.
+/// Entrada representando uma porta ativa e seu processo proprietário.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct PortEntry {
     pub port: u16,
@@ -94,7 +94,7 @@ impl PortEntry {
         }
     }
 
-    /// Atualiza a tag de desenvolvimento apos enriquecer o processo associado.
+    /// Atualiza a tag de desenvolvimento após enriquecer o processo associado.
     pub fn refresh_dev_tag(&mut self) {
         self.dev_tag = infer_dev_tag(self.port, self.process.as_ref().map(|p| p.name.as_str()));
     }

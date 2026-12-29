@@ -2,7 +2,7 @@
 //!
 //! Camada compartilhada de terminal e componentes `ratatui` do **RustHub**.
 //! Fornece `TerminalSession` (RAII + panic hook), tema visual unificado, helpers de layout,
-//! mensagens de status temporarias e a trait `TuiTool` usada pelo Hub interativo.
+//! mensagens de status temporárias e a trait `TuiTool` usada pelo Hub interativo.
 
 pub mod layout;
 pub mod status;

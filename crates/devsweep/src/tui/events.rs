@@ -37,7 +37,7 @@ pub fn run_tui(mut app: App) -> Result<()> {
     Ok(())
 }
 
-/// Despacha teclas com base no contexto ativo (busca, modais ou navegacao).
+/// Despacha teclas com base no contexto ativo (busca, modais ou navegação).
 pub fn handle_key_event(app: &mut App, code: KeyCode, modifiers: KeyModifiers) -> ToolAction {
     if modifiers.contains(KeyModifiers::CONTROL) && code == KeyCode::Char('c') {
         app.should_quit = true;

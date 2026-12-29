@@ -1,3 +1,5 @@
+//! Execução dos comandos `scan` (tabela ou JSON) e `clean` pela linha de comando.
+
 use crate::cleaner::{DeletionMethod, clean_project};
 use crate::cli::args::{CleanArgs, ScanArgs};
 use crate::scanner::model::{ProjectInfo, ScanMessage, format_age, format_bytes};

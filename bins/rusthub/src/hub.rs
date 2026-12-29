@@ -1,4 +1,4 @@
-//! Shell TUI unificado do RustHub com abas dinamicas e menu Launcher.
+//! Shell TUI unificado do RustHub com abas dinâmicas e menu Launcher.
 
 use crate::registry::{ToolEntry, build_registry};
 use anyhow::Result;
@@ -311,7 +311,7 @@ impl HubState {
     }
 }
 
-/// Inicia o Hub TUI unificado com restauracao segura via `TerminalSession`.
+/// Inicia o Hub TUI unificado com restauração segura via `TerminalSession`.
 pub fn run_hub(initial_tool_id: Option<&str>, sweep_path: Option<PathBuf>) -> Result<()> {
     let mut session = TerminalSession::enter()?;
     let mut hub = HubState::new(initial_tool_id, sweep_path);
