@@ -1,0 +1,22 @@
+[package]
+name = "tempguard"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Visualizador e limpador seguro de arquivos temporarios e caches do sistema no Windows"
+
+[lints]
+workspace = true
+
+[dependencies]
+rusthub-core.workspace = true
+rusthub-fs.workspace = true
+anyhow.workspace = true
+chrono.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

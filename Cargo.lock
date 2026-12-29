@@ -1081,6 +1081,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "tempguard"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "rusthub-core",
+ "rusthub-fs",
+ "serde",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
 name = "thiserror"
 version = "2.0.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"

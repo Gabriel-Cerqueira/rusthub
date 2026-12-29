@@ -6,6 +6,7 @@ members = [
     "crates/rusthub-tui",
     "crates/portguard",
     "crates/devsweep",
+    "crates/tempguard",
     "bins/rusthub",
 ]
 
