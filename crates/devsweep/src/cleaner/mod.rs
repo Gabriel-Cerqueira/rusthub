@@ -5,7 +5,7 @@
 use crate::error::SafetyError;
 use crate::scanner::model::{ArtifactFolder, ProjectInfo};
 use crate::scanner::rules::is_known_artifact_name;
-use std::fs;
+use rusthub_fs::{DeleteMethod, delete_entry};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 
@@ -98,21 +98,18 @@ pub fn clean_artifact(
         return result;
     }
 
-    let delete_op = match method {
-        DeletionMethod::Trash => {
-            trash::delete(&artifact.full_path).map_err(|e| format!("Trash operation failed: {e}"))
-        }
-        DeletionMethod::Permanent => fs::remove_dir_all(&artifact.full_path)
-            .map_err(|e| format!("Permanent deletion failed: {e}")),
+    let fs_method = match method {
+        DeletionMethod::Trash => DeleteMethod::Trash,
+        DeletionMethod::Permanent => DeleteMethod::Permanent,
     };
 
-    match delete_op {
+    match delete_entry(&artifact.full_path, fs_method) {
         Ok(()) => {
             result.bytes_freed = artifact.size_bytes;
             result.success = true;
         }
         Err(err) => {
-            result.error = Some(err);
+            result.error = Some(err.to_string());
         }
     }
 

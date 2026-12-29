@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "crates/rusthub-core",
+    "crates/rusthub-fs",
     "crates/rusthub-tui",
     "crates/portguard",
     "crates/devsweep",
@@ -18,6 +19,7 @@ repository = "https://github.com/Gabriel-Cerqueira/rusthub"
 [workspace.dependencies]
 # Crates internas
 rusthub-core = { path = "crates/rusthub-core" }
+rusthub-fs = { path = "crates/rusthub-fs" }
 rusthub-tui = { path = "crates/rusthub-tui" }
 portguard = { path = "crates/portguard" }
 devsweep = { path = "crates/devsweep" }

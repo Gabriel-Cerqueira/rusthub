@@ -146,3 +146,18 @@ Registros no formato de Michael Nygard documentando o contexto, a escolha feita 
 - **Consequencias Negativas / Trade-offs:**
   - Camada extra de indirecao (traits + structs adaptadoras) para um codigo que hoje roda apenas no Windows.
   - Requer manutencao de implementacoes *stub* ou compilacao condicional (`#[cfg(windows)]`) para que a suite compile em outros sistemas operacionais.
+
+---
+
+### ADR-005: Extracao da Crate `rusthub-fs` para Operacoes de Sistema de Arquivos
+
+- **Status:** Aceito
+- **Contexto:** Tanto o `devsweep` quanto o novo modulo `tempguard` precisam percorrer diretorios em paralelo para calcular tamanhos, detectar reparse points (symlinks, junctions, sockets) e executar exclusoes seguras com tratamento de arquivos em uso. Pela regra de ouro do workspace, ferramentas nao podem depender umas das outras.
+- **Decisao:** Extrair `folder_stats`, `is_reparse_point`, `PathGuard` e `delete_entry` para uma crate de fundacao dedicada (`crates/rusthub-fs`), mantida 100% em Rust seguro (`unsafe_code = "deny"`).
+- **Consequencias Positivas:**
+  - Fonte unica de verdade para validacao de caminhos e protecao contra reparse points.
+  - Zero duplicacao entre `devsweep` e `tempguard` (e futuras ferramentas de disco).
+  - Isola `jwalk` e `trash` em um ponto reutilizavel e testavel de forma independente.
+- **Consequencias Negativas / Trade-offs:**
+  - Mais uma crate interna no workspace para manter e versionar em conjunto.
+

@@ -329,6 +329,7 @@ dependencies = [
  "ratatui",
  "rayon",
  "rusthub-core",
+ "rusthub-fs",
  "rusthub-tui",
  "serde",
  "serde_json",
@@ -837,6 +838,17 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "serde",
+]
+
+[[package]]
+name = "rusthub-fs"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "jwalk",
+ "tempfile",
+ "thiserror",
+ "trash",
 ]
 
 [[package]]
