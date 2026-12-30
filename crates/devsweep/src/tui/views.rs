@@ -423,8 +423,6 @@ fn render_footer(f: &mut Frame, app: &App, area: Rect, theme: &Theme) {
             Span::raw(" Search  "),
             Span::styled("[r]", Style::default().fg(theme.success)),
             Span::raw(" Rescan  "),
-            Span::styled("[?]", Style::default().fg(theme.text)),
-            Span::raw(" Help  "),
             Span::styled("[q]", Style::default().fg(theme.warning)),
             Span::raw(" Back/Quit"),
         ])
