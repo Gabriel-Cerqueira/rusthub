@@ -1440,11 +1440,13 @@ dependencies = [
  "chrono",
  "clap",
  "crossterm",
+ "gpui-kit",
  "jwalk",
  "ratatui",
  "rayon",
  "rusthub-core",
  "rusthub-fs",
+ "rusthub-gpui",
  "rusthub-tui",
  "serde",
  "serde_json",
@@ -5456,8 +5458,10 @@ dependencies = [
  "anyhow",
  "clap",
  "crossterm",
+ "gpui-kit",
  "ratatui",
  "rusthub-core",
+ "rusthub-gpui",
  "rusthub-tui",
  "serde",
  "serde_json",
@@ -6238,9 +6242,12 @@ name = "rusthub-gui"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "devsweep",
  "gpui-kit",
+ "portguard",
  "rusthub-core",
  "rusthub-gpui",
+ "tempguard",
 ]
 
 [[package]]
@@ -7075,8 +7082,10 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "chrono",
+ "gpui-kit",
  "rusthub-core",
  "rusthub-fs",
+ "rusthub-gpui",
  "serde",
  "tempfile",
  "thiserror 2.0.24",

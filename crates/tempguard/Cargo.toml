@@ -10,6 +10,10 @@ description = "Visualizador e limpador seguro de arquivos temporarios e caches d
 [lints]
 workspace = true
 
+[features]
+default = []
+gui = ["dep:gpui-kit", "dep:rusthub-gpui"]
+
 [dependencies]
 rusthub-core.workspace = true
 rusthub-fs.workspace = true
@@ -17,6 +21,8 @@ anyhow.workspace = true
 chrono.workspace = true
 serde.workspace = true
 thiserror.workspace = true
+gpui-kit = { workspace = true, optional = true }
+rusthub-gpui = { workspace = true, optional = true }
 
 [dev-dependencies]
 tempfile.workspace = true

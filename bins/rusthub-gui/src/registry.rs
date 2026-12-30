@@ -14,5 +14,9 @@ pub fn build_gui_registry() -> Vec<GuiToolEntry> {
             cx.new(|cx| devsweep::gui::DevSweepView::new(None, window, cx))
                 .into()
         }),
+        GuiToolEntry::new(tempguard::DESCRIPTOR, "Sistema", |window, cx| {
+            cx.new(|cx| tempguard::gui::TempGuardView::new(window, cx))
+                .into()
+        }),
     ]
 }

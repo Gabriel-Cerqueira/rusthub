@@ -11,6 +11,9 @@ pub mod guard;
 pub mod locations;
 pub mod scanner;
 
+#[cfg(feature = "gui")]
+pub mod gui;
+
 use rusthub_core::ToolDescriptor;
 
 /// Descritor oficial do TempGuard no registro do RustHub.
