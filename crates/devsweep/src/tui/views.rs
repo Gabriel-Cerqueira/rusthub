@@ -36,7 +36,7 @@ pub fn render(f: &mut Frame, app: &mut App, area: Rect) {
         .constraints([
             Constraint::Length(3),
             Constraint::Min(10),
-            Constraint::Length(2),
+            Constraint::Length(3),
         ])
         .split(area);
 
@@ -380,25 +380,57 @@ fn render_inspector(f: &mut Frame, app: &App, area: Rect, theme: &Theme) {
 }
 
 fn render_footer(f: &mut Frame, app: &App, area: Rect, theme: &Theme) {
-    let status_text = if app.is_cleaning {
-        "[Cleaning in progress... Please wait]"
-    } else {
-        app.status.active(std::time::Duration::from_secs(5)).unwrap_or(
-            "[Space] Select | [A] All | [D] Clean | [S] Sort | [F] Filter | [/] Search | [R] Rescan | [?] Help | [Q] Back/Quit",
-        )
-    };
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(theme.border_type)
+        .border_style(theme.border());
 
-    let p = Paragraph::new(status_text)
-        .style(if app.is_cleaning {
+    let content = if app.is_cleaning {
+        Line::from(vec![Span::styled(
+            "[Cleaning in progress... Please wait]",
             Style::default()
                 .fg(theme.warning)
-                .add_modifier(Modifier::BOLD)
-        } else {
-            Style::default().fg(Color::Gray)
-        })
-        .alignment(Alignment::Left);
+                .add_modifier(Modifier::BOLD),
+        )])
+    } else if let Some(msg) = app.status.active(std::time::Duration::from_secs(5)) {
+        Line::from(vec![
+            Span::styled(
+                "Status: ",
+                Style::default()
+                    .fg(theme.warning)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(msg, Style::default().fg(theme.text)),
+        ])
+    } else {
+        Line::from(vec![
+            Span::styled("[Space]", Style::default().fg(theme.accent)),
+            Span::raw(" Select  "),
+            Span::styled("[a]", Style::default().fg(theme.accent)),
+            Span::raw(" All  "),
+            Span::styled(
+                "[d]",
+                Style::default()
+                    .fg(theme.danger)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::raw(" Clean  "),
+            Span::styled("[s]", Style::default().fg(theme.secondary)),
+            Span::raw(" Sort  "),
+            Span::styled("[f]", Style::default().fg(theme.secondary)),
+            Span::raw(" Filter  "),
+            Span::styled("[/]", Style::default().fg(theme.accent)),
+            Span::raw(" Search  "),
+            Span::styled("[r]", Style::default().fg(theme.success)),
+            Span::raw(" Rescan  "),
+            Span::styled("[?]", Style::default().fg(theme.text)),
+            Span::raw(" Help  "),
+            Span::styled("[q]", Style::default().fg(theme.warning)),
+            Span::raw(" Back/Quit"),
+        ])
+    };
 
-    f.render_widget(p, area);
+    f.render_widget(Paragraph::new(content).block(block), area);
 }
 
 fn render_confirm_modal(f: &mut Frame, app: &App, area: Rect) {
