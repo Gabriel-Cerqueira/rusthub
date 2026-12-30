@@ -13,5 +13,6 @@ workspace = true
 [dependencies]
 rusthub-core.workspace = true
 rusthub-gpui.workspace = true
+portguard = { workspace = true, default-features = false, features = ["gui"] }
 gpui-kit.workspace = true
 anyhow.workspace = true

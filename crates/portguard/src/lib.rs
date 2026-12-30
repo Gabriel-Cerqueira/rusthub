@@ -14,6 +14,9 @@ pub mod cli;
 #[cfg(feature = "tui")]
 pub mod tui;
 
+#[cfg(feature = "gui")]
+pub mod gui;
+
 use rusthub_core::ToolDescriptor;
 
 /// Descritor oficial do PortGuard no registro do RustHub.
