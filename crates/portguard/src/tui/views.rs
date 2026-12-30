@@ -12,13 +12,13 @@ use rusthub_core::format::format_bytes;
 use rusthub_tui::{Theme, centered_rect, widgets::render_keybindings_help_modal};
 
 pub const KEYBINDINGS: &[(&str, &str)] = &[
-    ("Up / k, Down / j", "Navigate table rows"),
-    ("Shift+K / x", "Terminate selected process"),
-    ("/", "Filter by name, PID, port or tag"),
-    ("Tab", "Toggle LISTENING / ALL connections"),
-    ("r", "Refresh data"),
-    ("? / h", "Open this help screen"),
-    ("q / Esc", "Return to Hub / Quit"),
+    ("Up / k, Down / j", "Navegar pelas portas"),
+    ("Shift+K / x", "Encerrar processo selecionado"),
+    ("/", "Filtrar por nome, PID, porta ou tag"),
+    ("Tab", "Alternar ESCUTANDO / TODAS as conexoes"),
+    ("r", "Atualizar dados"),
+    ("? / h", "Abrir esta ajuda"),
+    ("q / Esc", "Voltar ao Hub / Sair"),
 ];
 
 /// Renderiza o frame completo do PortGuard dentro da área `area`.
@@ -63,7 +63,7 @@ pub fn render(frame: &mut Frame, app: &mut PortGuardApp, area: Rect) {
     match app.mode {
         AppMode::ConfirmKill => render_confirm_kill_modal(frame, app, area),
         AppMode::Help => {
-            render_keybindings_help_modal(frame, area, "PortGuard Keybindings", KEYBINDINGS, &theme)
+            render_keybindings_help_modal(frame, area, "Atalhos do PortGuard", KEYBINDINGS, &theme)
         }
         _ => {}
     }
@@ -72,14 +72,14 @@ pub fn render(frame: &mut Frame, app: &mut PortGuardApp, area: Rect) {
 fn render_header(frame: &mut Frame, app: &PortGuardApp, area: Rect, theme: &Theme) {
     let mode_label = if app.show_all_connections {
         Span::styled(
-            " [ALL CONNECTIONS] ",
+            " [TODAS AS CONEXOES] ",
             Style::default()
                 .fg(theme.warning)
                 .add_modifier(Modifier::BOLD),
         )
     } else {
         Span::styled(
-            " [LISTENING] ",
+            " [ESCUTANDO] ",
             Style::default()
                 .fg(theme.success)
                 .add_modifier(Modifier::BOLD),
@@ -101,12 +101,12 @@ fn render_header(frame: &mut Frame, app: &PortGuardApp, area: Rect, theme: &Them
         mode_label,
         Span::raw(" | "),
         Span::styled(
-            format!("Ports: {}", app.filtered_indices.len()),
+            format!("Portas: {}", app.filtered_indices.len()),
             Style::default().fg(theme.text),
         ),
         Span::raw(" | "),
         Span::styled(
-            format!("Total Dev RAM: {}", format_bytes(total_ram)),
+            format!("RAM Dev Total: {}", format_bytes(total_ram)),
             Style::default().fg(theme.secondary),
         ),
     ]);
@@ -128,14 +128,14 @@ fn render_filter_bar(frame: &mut Frame, app: &PortGuardApp, area: Rect, theme: &
     };
 
     let text = if app.filter_input.is_empty() && is_editing {
-        "Filter by port, PID, process name or tag... (Press Enter or Esc to exit)"
+        "Filtrar por porta, PID, processo ou tag... (Enter ou Esc para sair)"
     } else {
         &app.filter_input
     };
 
     let filter_text = Line::from(vec![
         Span::styled(
-            "Filter: ",
+            "Filtro: ",
             Style::default()
                 .fg(theme.warning)
                 .add_modifier(Modifier::BOLD),
@@ -169,7 +169,7 @@ fn render_body(frame: &mut Frame, app: &mut PortGuardApp, area: Rect, theme: &Th
 }
 
 fn render_ports_table(frame: &mut Frame, app: &mut PortGuardApp, area: Rect, theme: &Theme) {
-    let header_cells = ["PORT", "PROTO", "PID", "PROCESS", "RAM", "TAG", "STATE"]
+    let header_cells = ["PORTA", "PROTO", "PID", "PROCESSO", "RAM", "TAG", "ESTADO"]
         .iter()
         .map(|h| {
             Cell::from(*h).style(
@@ -229,7 +229,7 @@ fn render_ports_table(frame: &mut Frame, app: &mut PortGuardApp, area: Rect, the
         .row_highlight_style(theme.highlight())
         .block(
             Block::default()
-                .title(" Active Ports ")
+                .title(" Portas Ativas ")
                 .borders(Borders::ALL)
                 .border_type(theme.border_type)
                 .border_style(Style::default().fg(theme.accent)),
@@ -240,7 +240,7 @@ fn render_ports_table(frame: &mut Frame, app: &mut PortGuardApp, area: Rect, the
 
 fn render_process_details(frame: &mut Frame, app: &PortGuardApp, area: Rect, theme: &Theme) {
     let block = Block::default()
-        .title(" Process Details ")
+        .title(" Detalhes do Processo ")
         .borders(Borders::ALL)
         .border_type(theme.border_type)
         .border_style(Style::default().fg(theme.accent));
@@ -249,7 +249,7 @@ fn render_process_details(frame: &mut Frame, app: &PortGuardApp, area: Rect, the
         let mut lines = vec![
             Line::from(vec![
                 Span::styled(
-                    "Local Port:   ",
+                    "Porta Local:  ",
                     Style::default()
                         .fg(theme.warning)
                         .add_modifier(Modifier::BOLD),
@@ -260,11 +260,11 @@ fn render_process_details(frame: &mut Frame, app: &PortGuardApp, area: Rect, the
                 ),
             ]),
             Line::from(vec![
-                Span::styled("IP Address:   ", Style::default().fg(theme.warning)),
+                Span::styled("Endereco IP:  ", Style::default().fg(theme.warning)),
                 Span::raw(&p.local_ip),
             ]),
             Line::from(vec![
-                Span::styled("State:        ", Style::default().fg(theme.warning)),
+                Span::styled("Estado:       ", Style::default().fg(theme.warning)),
                 Span::styled(p.state.to_string(), Style::default().fg(theme.success)),
             ]),
         ];
@@ -283,7 +283,7 @@ fn render_process_details(frame: &mut Frame, app: &PortGuardApp, area: Rect, the
 
         lines.push(Line::raw(""));
         lines.push(Line::styled(
-            "--- Process Metadata ---",
+            "--- Metadados do Processo ---",
             Style::default().fg(theme.muted),
         ));
         lines.push(Line::from(vec![
@@ -293,21 +293,21 @@ fn render_process_details(frame: &mut Frame, app: &PortGuardApp, area: Rect, the
 
         if let Some(proc) = &p.process {
             lines.push(Line::from(vec![
-                Span::styled("Name:         ", Style::default().fg(theme.accent)),
+                Span::styled("Nome:         ", Style::default().fg(theme.accent)),
                 Span::styled(
                     &proc.name,
                     Style::default().fg(theme.text).add_modifier(Modifier::BOLD),
                 ),
             ]));
             lines.push(Line::from(vec![
-                Span::styled("Memory RAM:   ", Style::default().fg(theme.accent)),
+                Span::styled("Memoria RAM:  ", Style::default().fg(theme.accent)),
                 Span::styled(proc.formatted_memory(), Style::default().fg(theme.success)),
             ]));
 
             if let Some(path) = &proc.exe_path {
                 lines.push(Line::raw(""));
                 lines.push(Line::styled(
-                    "Executable Path:",
+                    "Caminho do Executavel:",
                     Style::default().fg(theme.accent),
                 ));
                 lines.push(Line::styled(path, Style::default().fg(theme.muted)));
@@ -316,7 +316,7 @@ fn render_process_details(frame: &mut Frame, app: &PortGuardApp, area: Rect, the
             if !proc.cmd_args.is_empty() {
                 lines.push(Line::raw(""));
                 lines.push(Line::styled(
-                    "Command Arguments:",
+                    "Argumentos:",
                     Style::default().fg(theme.accent),
                 ));
                 lines.push(Line::styled(
@@ -326,7 +326,7 @@ fn render_process_details(frame: &mut Frame, app: &PortGuardApp, area: Rect, the
             }
         } else {
             lines.push(Line::styled(
-                "No additional process metadata available.",
+                "Sem metadados adicionais do processo.",
                 Style::default().fg(theme.muted),
             ));
         }
@@ -334,7 +334,7 @@ fn render_process_details(frame: &mut Frame, app: &PortGuardApp, area: Rect, the
         lines
     } else {
         vec![Line::styled(
-            "No port selected.",
+            "Nenhuma porta selecionada.",
             Style::default().fg(theme.muted),
         )]
     };
@@ -361,22 +361,22 @@ fn render_footer(frame: &mut Frame, app: &PortGuardApp, area: Rect, theme: &Them
     } else {
         Line::from(vec![
             Span::styled("[q]", Style::default().fg(theme.warning)),
-            Span::raw(" Back/Quit  "),
+            Span::raw(" Voltar/Sair  "),
             Span::styled(
                 "[Shift+K]",
                 Style::default()
                     .fg(theme.danger)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::raw(" Kill  "),
+            Span::raw(" Encerrar  "),
             Span::styled("[r]", Style::default().fg(theme.success)),
-            Span::raw(" Refresh  "),
+            Span::raw(" Atualizar  "),
             Span::styled("[/]", Style::default().fg(theme.accent)),
-            Span::raw(" Filter  "),
+            Span::raw(" Filtrar  "),
             Span::styled("[Tab]", Style::default().fg(theme.secondary)),
-            Span::raw(" Mode  "),
+            Span::raw(" Modo  "),
             Span::styled("[?]", Style::default().fg(theme.text)),
-            Span::raw(" Help"),
+            Span::raw(" Ajuda"),
         ])
     };
 
@@ -402,14 +402,14 @@ fn render_confirm_kill_modal(frame: &mut Frame, app: &PortGuardApp, area: Rect) 
         Line::raw(""),
         Line::from(vec![
             Span::styled(
-                "WARNING: ",
+                "AVISO: ",
                 Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
             ),
-            Span::raw("Terminate this process?"),
+            Span::raw("Encerrar este processo?"),
         ]),
         Line::raw(""),
         Line::from(vec![
-            Span::styled("Process: ", Style::default().fg(Color::Yellow)),
+            Span::styled("Processo: ", Style::default().fg(Color::Yellow)),
             Span::styled(
                 proc_name,
                 Style::default()
@@ -418,11 +418,11 @@ fn render_confirm_kill_modal(frame: &mut Frame, app: &PortGuardApp, area: Rect) 
             ),
         ]),
         Line::from(vec![
-            Span::styled("PID:     ", Style::default().fg(Color::Yellow)),
+            Span::styled("PID:      ", Style::default().fg(Color::Yellow)),
             Span::styled(pid.to_string(), Style::default().fg(Color::White)),
         ]),
         Line::from(vec![
-            Span::styled("Port:    ", Style::default().fg(Color::Yellow)),
+            Span::styled("Porta:    ", Style::default().fg(Color::Yellow)),
             Span::styled(
                 port.to_string(),
                 Style::default()
@@ -433,7 +433,7 @@ fn render_confirm_kill_modal(frame: &mut Frame, app: &PortGuardApp, area: Rect) 
         Line::raw(""),
         Line::from(vec![
             Span::styled(
-                " [Enter/Y] Terminate ",
+                " [Enter/S] Encerrar ",
                 Style::default()
                     .bg(Color::Red)
                     .fg(Color::White)
@@ -441,14 +441,14 @@ fn render_confirm_kill_modal(frame: &mut Frame, app: &PortGuardApp, area: Rect) 
             ),
             Span::raw("   "),
             Span::styled(
-                " [Esc/N] Cancel ",
+                " [Esc/N] Cancelar ",
                 Style::default().bg(Color::DarkGray).fg(Color::White),
             ),
         ]),
     ];
 
     let block = Block::default()
-        .title(" Confirm Process Termination ")
+        .title(" Confirmar Encerramento ")
         .title_alignment(Alignment::Center)
         .borders(Borders::ALL)
         .border_type(BorderType::Double)

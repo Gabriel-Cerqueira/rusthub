@@ -67,7 +67,7 @@ impl PortGuardApp {
             mode: AppMode::Normal,
             show_all_connections: false,
             status: StatusToast::with_message(
-                "Ready. Press '?' for help or 'Shift+K' to terminate selected process.",
+                "Pronto. Pressione '?' para ajuda ou 'Shift+K' para encerrar o processo.",
             ),
             should_quit: false,
             scanner,
@@ -93,7 +93,7 @@ impl PortGuardApp {
 
     pub fn refresh_data(&mut self) {
         self.refresh_data_quiet();
-        self.status.set("Ports refreshed.");
+        self.status.set("Portas atualizadas.");
     }
 
     pub fn maybe_auto_refresh(&mut self) {
@@ -195,12 +195,12 @@ impl PortGuardApp {
             match self.controller.kill_process(pid) {
                 Ok(()) => {
                     self.status.set(format!(
-                        "Process '{proc_name}' (PID {pid}) on port {port} terminated."
+                        "Processo '{proc_name}' (PID {pid}) na porta {port} encerrado."
                     ));
                     self.refresh_data_quiet();
                 }
                 Err(err) => {
-                    self.status.set(format!("Termination failed: {err}"));
+                    self.status.set(format!("Falha ao encerrar: {err}"));
                 }
             }
         }
@@ -300,7 +300,7 @@ impl PortGuardApp {
             }
             KeyCode::Esc | KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Char('q') => {
                 self.mode = AppMode::Normal;
-                self.status.set("Operation cancelled.");
+                self.status.set("Operacao cancelada.");
             }
             _ => {}
         }

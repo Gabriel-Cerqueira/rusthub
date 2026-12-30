@@ -15,17 +15,17 @@ use rusthub_tui::{Theme, centered_rect, widgets::render_keybindings_help_modal};
 const SPINNER_FRAMES: &[&str] = &["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
 pub const KEYBINDINGS: &[(&str, &str)] = &[
-    ("Up / Down / j / k", "Navigate project list"),
-    ("PgUp / PgDown", "Jump page up/down"),
-    ("Space", "Toggle selection of highlighted project"),
-    ("a", "Toggle select all / deselect all"),
-    ("d / Delete", "Open clean confirmation dialog"),
-    ("s", "Cycle sort (Size -> Age -> Name -> Type)"),
-    ("f", "Filter by ecosystem (all 9 ecosystems)"),
-    ("/", "Live search query"),
-    ("r", "Restart directory scan"),
-    ("Esc", "Close modal / Clear search / Back"),
-    ("q", "Return to Hub / Quit"),
+    ("Up / Down / j / k", "Navegar pela lista de projetos"),
+    ("PgUp / PgDown", "Avancar / voltar pagina"),
+    ("Space", "Marcar / desmarcar projeto atual"),
+    ("a", "Marcar ou desmarcar todos"),
+    ("d / Delete", "Abrir confirmacao de limpeza"),
+    ("s", "Alternar ordenacao (Tamanho -> Idade -> Nome -> Tipo)"),
+    ("f", "Filtrar por ecossistema (todos os 9)"),
+    ("/", "Busca em tempo real"),
+    ("r", "Reiniciar varredura"),
+    ("Esc", "Fechar modal / Limpar busca / Voltar"),
+    ("q", "Voltar ao Hub / Sair"),
 ];
 
 pub fn render(f: &mut Frame, app: &mut App, area: Rect) {
@@ -51,7 +51,7 @@ pub fn render(f: &mut Frame, app: &mut App, area: Rect) {
             ModalState::Help => render_keybindings_help_modal(
                 f,
                 area,
-                "DevSweep Keybindings & Help",
+                "Atalhos e Ajuda do DevSweep",
                 KEYBINDINGS,
                 &theme,
             ),
@@ -69,7 +69,7 @@ fn render_header(f: &mut Frame, app: &App, area: Rect, theme: &Theme) {
             .unwrap_or(0);
         let spinner_char = SPINNER_FRAMES[tick % SPINNER_FRAMES.len()];
         Span::styled(
-            format!(" [{spinner_char} CLEANING CACHES...] "),
+            format!(" [{spinner_char} LIMPANDO CACHES...] "),
             Style::default()
                 .fg(Color::LightRed)
                 .add_modifier(Modifier::BOLD),
@@ -79,14 +79,14 @@ fn render_header(f: &mut Frame, app: &App, area: Rect, theme: &Theme) {
             .current_scanning_dir
             .as_ref()
             .map(|p| p.to_string_lossy().to_string())
-            .unwrap_or_else(|| "scanning...".to_string());
+            .unwrap_or_else(|| "varrendo...".to_string());
         let truncated = if path_text.len() > 35 {
             format!("...{}", &path_text[path_text.len().saturating_sub(32)..])
         } else {
             path_text
         };
         Span::styled(
-            format!(" [SCANNING: {truncated}] "),
+            format!(" [VARRENDO: {truncated}] "),
             Style::default()
                 .fg(theme.warning)
                 .add_modifier(Modifier::BOLD),
@@ -94,7 +94,7 @@ fn render_header(f: &mut Frame, app: &App, area: Rect, theme: &Theme) {
     } else {
         Span::styled(
             format!(
-                " [SCAN READY ({:.2}s)] ",
+                " [PRONTO ({:.2}s)] ",
                 app.elapsed_scan_millis as f64 / 1000.0
             ),
             Style::default().fg(theme.success),
@@ -104,17 +104,17 @@ fn render_header(f: &mut Frame, app: &App, area: Rect, theme: &Theme) {
     let stats_line = Line::from(vec![
         Span::styled(" DevSweep ", theme.active_tab()),
         scan_status_span,
-        Span::raw(" | Projects: "),
+        Span::raw(" | Projetos: "),
         Span::styled(
             format!("{}", app.projects.len()),
             Style::default().fg(theme.accent),
         ),
-        Span::raw(" | Total Cache: "),
+        Span::raw(" | Cache Total: "),
         Span::styled(
             format_bytes(app.total_scanned_bytes),
             Style::default().fg(theme.warning),
         ),
-        Span::raw(" | Selected: "),
+        Span::raw(" | Selecionado: "),
         Span::styled(
             format!(
                 "{} ({})",
@@ -125,7 +125,7 @@ fn render_header(f: &mut Frame, app: &App, area: Rect, theme: &Theme) {
                 .fg(theme.secondary)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::raw(" | Freed: "),
+        Span::raw(" | Liberado: "),
         Span::styled(
             format_bytes(app.total_freed_bytes),
             Style::default().fg(theme.success),
@@ -171,28 +171,28 @@ fn render_projects_table(f: &mut Frame, app: &mut App, area: Rect, theme: &Theme
     };
 
     let sort_label = match app.sort_field {
-        SortField::Size => format!("Size {sort_indicator}"),
-        SortField::Age => format!("Age {sort_indicator}"),
-        SortField::Name => format!("Name {sort_indicator}"),
-        SortField::Ecosystem => format!("Type {sort_indicator}"),
+        SortField::Size => format!("Tamanho {sort_indicator}"),
+        SortField::Age => format!("Idade {sort_indicator}"),
+        SortField::Name => format!("Nome {sort_indicator}"),
+        SortField::Ecosystem => format!("Tipo {sort_indicator}"),
     };
 
     let filter_label = if let Some(eco) = app.ecosystem_filter {
-        format!(" [Filter: {}]", eco.as_str())
+        format!(" [Filtro: {}]", eco.as_str())
     } else {
         String::new()
     };
 
     let search_label = if app.is_searching {
-        format!(" [Search: {}_]", app.search_query)
+        format!(" [Busca: {}_]", app.search_query)
     } else if !app.search_query.is_empty() {
-        format!(" [Search: {}]", app.search_query)
+        format!(" [Busca: {}]", app.search_query)
     } else {
         String::new()
     };
 
     let title = format!(
-        " Projects ({}/{}) - Sort: {}{} ",
+        " Projetos ({}/{}) - Ordem: {}{} ",
         app.filtered_indices.len(),
         app.projects.len(),
         sort_label,
@@ -203,9 +203,16 @@ fn render_projects_table(f: &mut Frame, app: &mut App, area: Rect, theme: &Theme
         }
     );
 
-    let header_cells = ["  ", "Type", "Project", "Artifacts", "Size", "Modified"]
-        .iter()
-        .map(|h| Cell::from(*h).style(theme.title()));
+    let header_cells = [
+        "  ",
+        "Tipo",
+        "Projeto",
+        "Artefatos",
+        "Tamanho",
+        "Modificado",
+    ]
+    .iter()
+    .map(|h| Cell::from(*h).style(theme.title()));
     let header_row = Row::new(header_cells)
         .style(Style::default().bg(theme.header_bg))
         .height(1);
@@ -290,7 +297,7 @@ fn render_projects_table(f: &mut Frame, app: &mut App, area: Rect, theme: &Theme
 
 fn render_inspector(f: &mut Frame, app: &App, area: Rect, theme: &Theme) {
     let block = Block::default()
-        .title(" Project Details ")
+        .title(" Detalhes do Projeto ")
         .borders(Borders::ALL)
         .border_type(theme.border_type)
         .border_style(theme.border());
@@ -300,18 +307,18 @@ fn render_inspector(f: &mut Frame, app: &App, area: Rect, theme: &Theme) {
 
         let mut lines = vec![
             Line::from(vec![
-                Span::styled("Name: ", Style::default().fg(theme.accent)),
+                Span::styled("Nome: ", Style::default().fg(theme.accent)),
                 Span::styled(&proj.name, Style::default().add_modifier(Modifier::BOLD)),
             ]),
             Line::from(vec![
-                Span::styled("Ecosystem: ", Style::default().fg(theme.accent)),
+                Span::styled("Ecossistema: ", Style::default().fg(theme.accent)),
                 Span::styled(
                     proj.ecosystem.as_str(),
                     Style::default().fg(eco_color).add_modifier(Modifier::BOLD),
                 ),
             ]),
             Line::from(vec![Span::styled(
-                "Root Path: ",
+                "Pasta Raiz: ",
                 Style::default().fg(theme.accent),
             )]),
             Line::from(vec![Span::styled(
@@ -319,7 +326,7 @@ fn render_inspector(f: &mut Frame, app: &App, area: Rect, theme: &Theme) {
                 Style::default().fg(Color::Gray),
             )]),
             Line::from(vec![
-                Span::styled("Total Cache: ", Style::default().fg(theme.accent)),
+                Span::styled("Cache Total: ", Style::default().fg(theme.accent)),
                 Span::styled(
                     format_bytes(proj.total_size_bytes),
                     Style::default()
@@ -328,7 +335,7 @@ fn render_inspector(f: &mut Frame, app: &App, area: Rect, theme: &Theme) {
                 ),
             ]),
             Line::from(vec![
-                Span::styled("Last Inactive: ", Style::default().fg(theme.accent)),
+                Span::styled("Ultima Atividade: ", Style::default().fg(theme.accent)),
                 Span::styled(
                     format_age(proj.last_modified),
                     Style::default().fg(theme.text),
@@ -336,7 +343,7 @@ fn render_inspector(f: &mut Frame, app: &App, area: Rect, theme: &Theme) {
             ]),
             Line::from(""),
             Line::from(Span::styled(
-                "--- Artifact Breakdown ---",
+                "--- Detalhamento dos Artefatos ---",
                 Style::default().fg(theme.muted),
             )),
         ];
@@ -353,7 +360,7 @@ fn render_inspector(f: &mut Frame, app: &App, area: Rect, theme: &Theme) {
                 ),
                 Span::styled(
                     format!(
-                        " ({} files, {})",
+                        " ({} arquivos, {})",
                         art.file_count,
                         format_age(art.last_modified)
                     ),
@@ -365,9 +372,9 @@ fn render_inspector(f: &mut Frame, app: &App, area: Rect, theme: &Theme) {
         lines
     } else {
         vec![
-            Line::from("No project selected."),
+            Line::from("Nenhum projeto selecionado."),
             Line::from(""),
-            Line::from("Use [Up/Down] to navigate."),
+            Line::from("Use [Up/Down] para navegar."),
         ]
     };
 

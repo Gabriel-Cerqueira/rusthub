@@ -161,7 +161,7 @@ impl App {
                     self.total_scanned_bytes = total_bytes;
                     self.elapsed_scan_millis = elapsed_millis;
                     self.status.set(format!(
-                        "Scan finished in {:.2}s. Found {} projects ({})",
+                        "Varredura concluida em {:.2}s. {} projeto(s) ({})",
                         elapsed_millis as f64 / 1000.0,
                         total_projects,
                         format_bytes(total_bytes)
@@ -170,7 +170,7 @@ impl App {
                 }
                 ScanMessage::Error(err) => {
                     self.is_scanning = false;
-                    self.status.set(format!("Scan error: {err}"));
+                    self.status.set(format!("Erro na varredura: {err}"));
                 }
             }
         }
@@ -241,13 +241,13 @@ impl App {
                     self.reapply_filter_and_sort();
 
                     let target_name = match self.delete_method {
-                        DeletionMethod::Trash => "moved to Recycle Bin",
-                        DeletionMethod::Permanent => "permanently deleted",
+                        DeletionMethod::Trash => "movidos para a Lixeira",
+                        DeletionMethod::Permanent => "excluidos permanentemente",
                     };
 
                     if failed_count > 0 {
                         self.status.set(format!(
-                            "Cleaned {} projects ({}), but {} had errors ({})",
+                            "Limpos {} projetos ({}), mas {} com erro ({})",
                             deleted_count,
                             format_bytes(total_freed),
                             failed_count,
@@ -255,7 +255,7 @@ impl App {
                         ));
                     } else {
                         self.status.set(format!(
-                            "Successfully cleaned {} projects. Freed {} ({})",
+                            "Limpeza concluida em {} projetos. Liberado: {} ({})",
                             deleted_count,
                             format_bytes(total_freed),
                             target_name
