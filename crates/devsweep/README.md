@@ -22,11 +22,8 @@
 > [!NOTE]
 > O DevSweep agora também faz parte do **[RustHub](https://github.com/Gabriel-Cerqueira/rusthub)** (como `rusthub sweep` e na aba `F3`). O binário standalone `devsweep.exe` continua disponível via `--features standalone`.
 
-<!-- Substitua pelo GIF gravado no Windows Terminal (10-15s, < 3 MB) -->
 <p align="center">
   <img src="assets/devsweep-demo.gif" width="760" alt="Interface de terminal do DevSweep listando e limpando caches de projetos">
-  <br>
-  <sub><em>[Adicionar GIF em <code>assets/devsweep-demo.gif</code> varrendo uma pasta de projetos e mostrando o progresso da limpeza]</em></sub>
 </p>
 
 ---

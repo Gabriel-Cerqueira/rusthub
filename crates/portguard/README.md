@@ -22,11 +22,8 @@
 > [!NOTE]
 > O PortGuard agora também vive dentro do **[RustHub](https://github.com/Gabriel-Cerqueira/rusthub)** (como `rusthub ports` e na aba `F2`). Você ainda pode compilar e usar `portguard.exe` sozinho com `--features standalone`.
 
-<!-- Substitua pelo GIF gravado no Windows Terminal (10s, < 3 MB) -->
 <p align="center">
   <img src="assets/portguard-demo.gif" width="760" alt="Interface de terminal do PortGuard mostrando portas ativas e detalhes do processo">
-  <br>
-  <sub><em>[Adicionar GIF em <code>assets/portguard-demo.gif</code> filtrando uma porta com <code>/</code> e abrindo o modal de confirmação]</em></sub>
 </p>
 
 ---
