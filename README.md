@@ -10,6 +10,7 @@
 | :--- | :--- | :--- |
 | `ports` | **PortGuard** | Visualiza portas TCP/UDP ativas, PID, consumo de memoria RAM, tags de servicos de dev e encerra processos com seguranca. |
 | `sweep` | **DevSweep** | Detecta e limpa caches/artefatos descartaveis de 9 ecossistemas (`target/`, `node_modules/`, `.venv/`, `build/`, etc.), enviando para a Lixeira por padrao. |
+| `temp` | **TempGuard** | Visualiza e limpa arquivos temporarios do sistema, navegadores e caches globais no Windows com validacao de seguranca. |
 
 Novas ferramentas podem ser adicionadas em `crates/<nova-tool>` seguindo o guia em [docs/03-como-adicionar-novos-projetos.md](docs/03-como-adicionar-novos-projetos.md), sem alterar o codigo das ferramentas existentes.
 
@@ -20,21 +21,38 @@ Novas ferramentas podem ser adicionadas em `crates/<nova-tool>` seguindo o guia 
 ```mermaid
 flowchart TD
     Hub["bins/rusthub (CLI unificada + Hub TUI)"]
+    Gui["bins/rusthub-gui (Hub Desktop GPUI)"]
     Core["crates/rusthub-core (tipos, formatadores, prompt CLI)"]
+    Fs["crates/rusthub-fs (guard, delete, reparse, stats)"]
     Tui["crates/rusthub-tui (TerminalSession RAII, Theme, TuiTool)"]
-    Pg["crates/portguard (scanner, process, cli, tui)"]
-    Ds["crates/devsweep (scanner, cleaner, cli, tui)"]
+    Gpui["crates/rusthub-gpui (tema, componentes, GuiToolEntry)"]
+    Pg["crates/portguard (scanner, process, cli, tui, gui)"]
+    Ds["crates/devsweep (scanner, cleaner, cli, tui, gui)"]
+    Tg["crates/tempguard (domain, locations, scanner, cleaner, gui)"]
 
     Hub --> Core
     Hub --> Tui
     Hub --> Pg
     Hub --> Ds
 
+    Gui --> Core
+    Gui --> Gpui
+    Gui --> Pg
+    Gui --> Ds
+    Gui --> Tg
+
     Pg --> Core
     Pg --> Tui
+    Pg --> Gpui
     Ds --> Core
+    Ds --> Fs
     Ds --> Tui
+    Ds --> Gpui
+    Tg --> Core
+    Tg --> Fs
+    Tg --> Gpui
     Tui --> Core
+    Gpui --> Core
 ```
 
 - **Regra de isolamento:** ferramentas nunca dependem umas das outras.
@@ -87,6 +105,41 @@ rusthub sweep clean C:\projetos --type rust --older-than 30 --yes
 cargo build --release -p portguard --features standalone
 cargo build --release -p devsweep --features standalone
 ```
+
+### Interface Grafica Desktop (GPUI)
+
+O binario `rusthub-gui` usa **GPUI + `gpui-component`** via `gpui-kit 1.2.0` com carregamento sob demanda (lazy) de **PortGuard**, **DevSweep** e **TempGuard**, preservando CLI e TUI funcionando em paralelo.
+
+#### Pre-requisitos no Windows
+
+- **Visual Studio 2022 Build Tools** com a carga **"Desktop development with C++"** (MSVC + Windows SDK).
+- **CMake** disponivel no `PATH`.
+- Toolchain Rust MSVC (`gnu` pode continuar como padrao para CLI/TUI):
+
+```powershell
+rustup toolchain install stable-x86_64-pc-windows-msvc
+```
+
+#### Como Executar e Compilar
+
+```powershell
+# Executar em modo debug
+cargo +stable-x86_64-pc-windows-msvc run -p rusthub-gui
+
+# Compilar release otimizado
+cargo +stable-x86_64-pc-windows-msvc build --release -p rusthub-gui
+# Gera: target\release\rusthub-gui.exe
+```
+
+#### Atalhos da Interface Grafica
+
+| Atalho | Acao |
+| :--- | :--- |
+| `Ctrl + 1` | Abrir o Launcher do Hub |
+| `Ctrl + 2` .. `Ctrl + 4` | Alternar diretamente para PortGuard, DevSweep ou TempGuard |
+| `Ctrl + Tab` | Ciclar para a proxima ferramenta |
+| `Ctrl + Shift + T` | Alternar entre tema escuro e tema claro |
+| `Ctrl + Q` | Encerrar o RustHub Desktop |
 
 ### Atalhos do Hub TUI
 
