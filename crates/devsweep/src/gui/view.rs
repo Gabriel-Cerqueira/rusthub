@@ -1,4 +1,4 @@
-//! View GPUI principal do DevSweep reaproveitando scanner e cleaner assíncronos.
+//! View GPUI do DevSweep com scanner/cleaner assíncronos e lista virtualizada (`uniform_list`).
 
 use crate::cleaner::{CleanMessage, DeletionMethod, clean_projects_threaded};
 use crate::gui::state::{ALL_ECOSYSTEMS, filter_and_sort_projects, selected_stats};
@@ -12,17 +12,19 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::progress::Progress;
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::tag::Tag;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, IconName, Sizable as _, WindowExt as _, h_flex, v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AppContext as _, Context, Entity, IntoElement, ParentElement as _, PathPromptOptions, Render,
-    Styled as _, Subscription, Task, Window, div, px,
+    AppContext as _, Context, Entity, FontWeight, InteractiveElement as _, IntoElement,
+    ParentElement as _, PathPromptOptions, Render, Styled as _, Subscription, Task,
+    UniformListScrollHandle, Window, div, px, uniform_list,
 };
-use rusthub_gpui::components::{empty_state, page_header, stat_card, table_header_bar};
+use rusthub_gpui::components::{empty_state, page_header, pill_badge, stat_card, table_header_bar};
+use rusthub_gpui::palette;
 use std::collections::HashSet;
+use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -38,6 +40,7 @@ pub struct DevSweepView {
     path_input: Entity<InputState>,
     search_input: Entity<InputState>,
     search_query: String,
+    scroll_handle: UniformListScrollHandle,
     projects: Vec<ProjectInfo>,
     filtered_indices: Vec<usize>,
     selected_ids: HashSet<String>,
@@ -98,6 +101,7 @@ impl DevSweepView {
             path_input,
             search_input,
             search_query: String::new(),
+            scroll_handle: UniformListScrollHandle::new(),
             projects: Vec::new(),
             filtered_indices: Vec::new(),
             selected_ids: HashSet::new(),
@@ -163,6 +167,7 @@ impl DevSweepView {
                 let mut finished = false;
                 let update_res = this.update(cx, |view, cx| {
                     let mut changed = false;
+                    let mut needs_resort = false;
                     while let Ok(msg) = rx.try_recv() {
                         changed = true;
                         match msg {
@@ -175,7 +180,7 @@ impl DevSweepView {
                             ScanMessage::ProjectFound(project) => {
                                 view.total_scanned_bytes += project.total_size_bytes;
                                 view.projects.push(*project);
-                                view.reapply_filter_and_sort();
+                                needs_resort = true;
                             }
                             ScanMessage::Finished {
                                 total_bytes,
@@ -186,7 +191,7 @@ impl DevSweepView {
                                 view.current_scanning_dir = None;
                                 view.total_scanned_bytes = total_bytes;
                                 view.elapsed_scan_millis = elapsed_millis;
-                                view.reapply_filter_and_sort();
+                                needs_resort = true;
                                 finished = true;
                             }
                             ScanMessage::Error(_) => {
@@ -195,6 +200,9 @@ impl DevSweepView {
                                 finished = true;
                             }
                         }
+                    }
+                    if needs_resort {
+                        view.reapply_filter_and_sort();
                     }
                     if changed {
                         cx.notify();
@@ -454,15 +462,10 @@ impl Render for DevSweepView {
         let is_cleaning = self.is_cleaning;
         let delete_method = self.delete_method;
         let eco_filter = self.ecosystem_filter;
+        let row_count = self.filtered_indices.len();
 
-        let primary_color = cx.theme().primary;
-        let warning_color = cx.theme().warning;
-        let success_color = cx.theme().success;
-        let info_color = cx.theme().info;
-        let border_color = cx.theme().border;
-        let secondary_bg = cx.theme().secondary;
-        let muted_fg = cx.theme().muted_foreground;
-        let fg = cx.theme().foreground;
+        let p = palette(cx);
+        let is_dark = cx.theme().is_dark();
 
         let subtitle = if is_cleaning {
             self.clean_current_label
@@ -471,7 +474,7 @@ impl Render for DevSweepView {
         } else if is_scanning {
             self.current_scanning_dir
                 .as_ref()
-                .map(|p| format!("Varrendo: {}", p.display()))
+                .map(|path| format!("Varrendo: {}", path.display()))
                 .unwrap_or_else(|| "Varrendo diretorio...".to_string())
         } else {
             format!(
@@ -529,28 +532,23 @@ impl Render for DevSweepView {
         let stats = h_flex()
             .w_full()
             .gap_3()
-            .child(stat_card(
-                "Projetos",
-                self.filtered_indices.len().to_string(),
-                primary_color,
-                cx,
-            ))
+            .child(stat_card("Projetos", row_count.to_string(), p.brand, cx))
             .child(stat_card(
                 "Espaco detectado",
                 format_bytes(self.total_scanned_bytes),
-                warning_color,
+                p.warning_text,
                 cx,
             ))
             .child(stat_card(
                 "Selecionado",
                 format!("{selected_count} ({})", format_bytes(selected_bytes)),
-                info_color,
+                p.info_text,
                 cx,
             ))
             .child(stat_card(
                 "Liberado na sessao",
                 format_bytes(self.total_freed_bytes),
-                success_color,
+                p.success_text,
                 cx,
             ));
 
@@ -671,7 +669,7 @@ impl Render for DevSweepView {
                 v_flex()
                     .w_full()
                     .gap_1()
-                    .child(div().text_xs().text_color(muted_fg).child(format!(
+                    .child(div().text_xs().text_color(p.text_secondary).child(format!(
                         "Limpando ({step}/{total}): {}",
                         self.clean_current_label.as_deref().unwrap_or("")
                     )))
@@ -700,112 +698,28 @@ impl Render for DevSweepView {
                             })),
                     )
                     .into_any_element(),
-                div().w(px(120.)).child("ECOSSISTEMA").into_any_element(),
+                div().w(px(124.)).child("ECOSSISTEMA").into_any_element(),
                 div()
                     .flex_1()
                     .min_w(px(220.))
                     .child("PROJETO / CAMINHO")
                     .into_any_element(),
                 div().w(px(160.)).child("ARTEFATOS").into_any_element(),
-                div().w(px(90.)).child("IDADE").into_any_element(),
-                div().w(px(96.)).child("TAMANHO").into_any_element(),
+                div()
+                    .w(px(90.))
+                    .text_right()
+                    .child("IDADE")
+                    .into_any_element(),
+                div()
+                    .w(px(100.))
+                    .text_right()
+                    .child("TAMANHO")
+                    .into_any_element(),
             ],
             cx,
         );
 
-        let rows: Vec<_> = self
-            .filtered_indices
-            .iter()
-            .enumerate()
-            .filter_map(|(row_ix, &proj_ix)| {
-                let project = self.projects.get(proj_ix)?;
-                let proj_id = project.id.clone();
-                let is_selected = self.selected_ids.contains(&proj_id);
-                let eco = project.ecosystem.as_str();
-                let name = project.name.clone();
-                let root_display = project.root_path.to_string_lossy().to_string();
-                let artifacts_summary = project
-                    .artifacts
-                    .iter()
-                    .map(|a| a.name.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                let age = format_age(project.last_modified);
-                let size_text = format_bytes(project.total_size_bytes);
-                let row_bg = if row_ix % 2 == 1 {
-                    secondary_bg.opacity(0.45)
-                } else {
-                    gpui_kit::transparent_black()
-                };
-
-                Some(
-                    h_flex()
-                        .w_full()
-                        .items_center()
-                        .gap_2()
-                        .px_3()
-                        .py_2()
-                        .bg(row_bg)
-                        .border_b_1()
-                        .border_color(border_color.opacity(0.6))
-                        .child(
-                            div().w(px(32.)).child(
-                                Checkbox::new(("ds-row-chk", row_ix))
-                                    .checked(is_selected)
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        if this.selected_ids.contains(&proj_id) {
-                                            this.selected_ids.remove(&proj_id);
-                                        } else {
-                                            this.selected_ids.insert(proj_id.clone());
-                                        }
-                                        cx.notify();
-                                    })),
-                            ),
-                        )
-                        .child(div().w(px(120.)).child(Tag::info().small().child(eco)))
-                        .child(
-                            v_flex()
-                                .flex_1()
-                                .min_w(px(220.))
-                                .overflow_hidden()
-                                .child(
-                                    div()
-                                        .truncate()
-                                        .text_sm()
-                                        .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                                        .text_color(fg)
-                                        .child(name),
-                                )
-                                .child(
-                                    div()
-                                        .truncate()
-                                        .text_xs()
-                                        .text_color(muted_fg)
-                                        .child(root_display),
-                                ),
-                        )
-                        .child(
-                            div()
-                                .w(px(160.))
-                                .truncate()
-                                .text_xs()
-                                .text_color(muted_fg)
-                                .child(artifacts_summary),
-                        )
-                        .child(div().w(px(90.)).text_xs().text_color(muted_fg).child(age))
-                        .child(
-                            div()
-                                .w(px(96.))
-                                .text_sm()
-                                .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                                .text_color(warning_color)
-                                .child(size_text),
-                        ),
-                )
-            })
-            .collect();
-
-        let body = if rows.is_empty() {
+        let body = if row_count == 0 {
             if is_scanning {
                 empty_state(
                     "Procurando artefatos de build...",
@@ -823,11 +737,135 @@ impl Render for DevSweepView {
             }
         } else {
             div()
+                .relative()
                 .flex_1()
                 .min_h_0()
                 .w_full()
-                .overflow_y_scrollbar()
-                .child(v_flex().w_full().children(rows))
+                .child(
+                    uniform_list(
+                        "ds-projects-list",
+                        row_count,
+                        cx.processor(|this, range: Range<usize>, _window, cx| {
+                            let p = palette(cx);
+                            let mono_font = cx.theme().mono_font_family.clone();
+
+                            range
+                                .filter_map(|row_ix| {
+                                    let &proj_ix = this.filtered_indices.get(row_ix)?;
+                                    let project = this.projects.get(proj_ix)?;
+                                    let proj_id = project.id.clone();
+                                    let is_selected = this.selected_ids.contains(&proj_id);
+                                    let eco = project.ecosystem.as_str();
+                                    let name = project.name.clone();
+                                    let root_display =
+                                        project.root_path.to_string_lossy().to_string();
+                                    let artifacts_summary = project
+                                        .artifacts
+                                        .iter()
+                                        .map(|a| a.name.as_str())
+                                        .collect::<Vec<_>>()
+                                        .join(", ");
+                                    let age = format_age(project.last_modified);
+                                    let size_text = format_bytes(project.total_size_bytes);
+                                    let row_bg = if row_ix % 2 == 1 {
+                                        p.surface_subtle
+                                    } else {
+                                        p.surface
+                                    };
+
+                                    Some(
+                                        h_flex()
+                                            .w_full()
+                                            .h(px(54.))
+                                            .items_center()
+                                            .gap_2()
+                                            .px_3()
+                                            .bg(row_bg)
+                                            .hover(|s| s.bg(p.surface_hover))
+                                            .border_b_1()
+                                            .border_color(p.border_subtle)
+                                            .child(
+                                                div().w(px(32.)).child(
+                                                    Checkbox::new(("ds-row-chk", row_ix))
+                                                        .checked(is_selected)
+                                                        .on_click(cx.listener(
+                                                            move |this, _, _, cx| {
+                                                                if this
+                                                                    .selected_ids
+                                                                    .contains(&proj_id)
+                                                                {
+                                                                    this.selected_ids
+                                                                        .remove(&proj_id);
+                                                                } else {
+                                                                    this.selected_ids
+                                                                        .insert(proj_id.clone());
+                                                                }
+                                                                cx.notify();
+                                                            },
+                                                        )),
+                                                ),
+                                            )
+                                            .child(
+                                                div()
+                                                    .w(px(124.))
+                                                    .child(pill_badge(eco, p.badge_info)),
+                                            )
+                                            .child(
+                                                v_flex()
+                                                    .flex_1()
+                                                    .min_w(px(220.))
+                                                    .overflow_hidden()
+                                                    .child(
+                                                        div()
+                                                            .truncate()
+                                                            .text_sm()
+                                                            .font_weight(FontWeight::SEMIBOLD)
+                                                            .text_color(p.text_primary)
+                                                            .child(name),
+                                                    )
+                                                    .child(
+                                                        div()
+                                                            .truncate()
+                                                            .text_xs()
+                                                            .text_color(p.text_muted)
+                                                            .child(root_display),
+                                                    ),
+                                            )
+                                            .child(
+                                                div()
+                                                    .w(px(160.))
+                                                    .truncate()
+                                                    .text_xs()
+                                                    .text_color(p.text_secondary)
+                                                    .child(artifacts_summary),
+                                            )
+                                            .child(
+                                                div()
+                                                    .w(px(90.))
+                                                    .text_right()
+                                                    .text_xs()
+                                                    .text_color(p.text_secondary)
+                                                    .child(age),
+                                            )
+                                            .child(
+                                                div()
+                                                    .w(px(100.))
+                                                    .text_right()
+                                                    .font_family(mono_font.clone())
+                                                    .text_sm()
+                                                    .font_weight(FontWeight::SEMIBOLD)
+                                                    .text_color(p.warning_text)
+                                                    .child(size_text),
+                                            ),
+                                    )
+                                })
+                                .collect()
+                        }),
+                    )
+                    .size_full()
+                    .track_scroll(&self.scroll_handle),
+                )
+                .vertical_scrollbar(&self.scroll_handle)
                 .into_any_element()
         };
 
@@ -847,8 +885,10 @@ impl Render for DevSweepView {
                     .min_h_0()
                     .w_full()
                     .rounded_lg()
+                    .bg(p.surface)
                     .border_1()
-                    .border_color(border_color)
+                    .border_color(p.border)
+                    .when(!is_dark, |box_| box_.shadow_xs())
                     .overflow_hidden()
                     .child(table_header)
                     .child(body),

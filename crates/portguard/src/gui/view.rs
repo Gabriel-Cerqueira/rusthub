@@ -1,4 +1,4 @@
-//! View GPUI principal do PortGuard com scan assíncrono em background.
+//! View GPUI do PortGuard com scan em background e lista virtualizada (`uniform_list`).
 
 use crate::domain::{PortEntry, PortState};
 use crate::gui::state::{compute_metrics, filter_ports};
@@ -9,17 +9,19 @@ use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::tag::Tag;
 use gpui_kit::component::{
     ActiveTheme as _, IconName, Sizable as _, WindowExt as _, h_flex, v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, Styled as _,
-    Subscription, Task, Window, div, px,
+    AppContext as _, Context, Entity, FontWeight, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, Styled as _, Subscription, Task, UniformListScrollHandle, Window,
+    div, px, uniform_list,
 };
 use rusthub_core::format::format_bytes;
-use rusthub_gpui::components::{empty_state, page_header, stat_card, table_header_bar};
+use rusthub_gpui::components::{empty_state, page_header, pill_badge, stat_card, table_header_bar};
+use rusthub_gpui::palette;
+use std::ops::Range;
 use std::time::{Duration, Instant};
 
 const AUTO_REFRESH_INTERVAL: Duration = Duration::from_secs(3);
@@ -30,6 +32,7 @@ pub struct PortGuardView {
     filtered_indices: Vec<usize>,
     filter_input: Entity<InputState>,
     filter_query: String,
+    scroll_handle: UniformListScrollHandle,
     show_all_connections: bool,
     auto_refresh: bool,
     is_loading: bool,
@@ -73,6 +76,7 @@ impl PortGuardView {
             filtered_indices: Vec::new(),
             filter_input,
             filter_query: String::new(),
+            scroll_handle: UniformListScrollHandle::new(),
             show_all_connections: false,
             auto_refresh: true,
             is_loading: false,
@@ -236,15 +240,10 @@ impl Render for PortGuardView {
         let show_all = self.show_all_connections;
         let auto_refresh = self.auto_refresh;
         let is_loading = self.is_loading;
+        let row_count = self.filtered_indices.len();
 
-        let success_color = cx.theme().success;
-        let primary_color = cx.theme().primary;
-        let warning_color = cx.theme().warning;
-        let border_color = cx.theme().border;
-        let secondary_bg = cx.theme().secondary;
-        let muted_fg = cx.theme().muted_foreground;
-        let fg = cx.theme().foreground;
-        let danger_color = cx.theme().danger;
+        let p = palette(cx);
+        let is_dark = cx.theme().is_dark();
 
         let header = page_header(
             "PortGuard",
@@ -273,19 +272,19 @@ impl Render for PortGuardView {
             .child(stat_card(
                 "Portas visiveis",
                 metrics.visible_count.to_string(),
-                primary_color,
+                p.brand,
                 cx,
             ))
             .child(stat_card(
                 "Em escuta",
                 metrics.listening_count.to_string(),
-                success_color,
+                p.success_text,
                 cx,
             ))
             .child(stat_card(
                 "RAM total",
                 format_bytes(metrics.total_ram_bytes),
-                warning_color,
+                p.warning_text,
                 cx,
             ));
 
@@ -332,119 +331,36 @@ impl Render for PortGuardView {
 
         let table_header = table_header_bar(
             vec![
-                div().w(px(72.)).child("PORTA").into_any_element(),
-                div().w(px(54.)).child("PROTO").into_any_element(),
-                div().w(px(110.)).child("ESTADO").into_any_element(),
-                div().w(px(72.)).child("PID").into_any_element(),
+                div()
+                    .w(px(74.))
+                    .text_right()
+                    .child("PORTA")
+                    .into_any_element(),
+                div().w(px(58.)).pl_2().child("PROTO").into_any_element(),
+                div().w(px(116.)).child("ESTADO").into_any_element(),
+                div()
+                    .w(px(74.))
+                    .text_right()
+                    .child("PID")
+                    .into_any_element(),
                 div()
                     .flex_1()
                     .min_w(px(140.))
+                    .pl_2()
                     .child("PROCESSO")
                     .into_any_element(),
-                div().w(px(90.)).child("RAM").into_any_element(),
-                div().w(px(110.)).child("TAG").into_any_element(),
+                div()
+                    .w(px(94.))
+                    .text_right()
+                    .child("RAM")
+                    .into_any_element(),
+                div().w(px(114.)).pl_2().child("TAG").into_any_element(),
                 div().w(px(90.)).child("ACAO").into_any_element(),
             ],
             cx,
         );
 
-        let rows: Vec<_> = self
-            .filtered_indices
-            .iter()
-            .enumerate()
-            .filter_map(|(row_ix, &port_ix)| {
-                let entry = self.raw_ports.get(port_ix)?;
-                let port = entry.port;
-                let proto = entry.protocol.to_string();
-                let is_listening = entry.state == PortState::Listening;
-                let state_text = entry.state.to_string();
-                let pid = entry.pid;
-                let proc_name = entry
-                    .process
-                    .as_ref()
-                    .map(|p| p.name.clone())
-                    .unwrap_or_else(|| "desconhecido".to_string());
-                let ram_text = entry
-                    .process
-                    .as_ref()
-                    .map(|p| p.formatted_memory())
-                    .unwrap_or_else(|| "-".to_string());
-                let dev_tag = entry.dev_tag;
-                let kill_name = proc_name.clone();
-
-                let row_bg = if row_ix % 2 == 1 {
-                    secondary_bg.opacity(0.45)
-                } else {
-                    gpui_kit::transparent_black()
-                };
-
-                Some(
-                    h_flex()
-                        .w_full()
-                        .items_center()
-                        .gap_2()
-                        .px_3()
-                        .py_2()
-                        .bg(row_bg)
-                        .border_b_1()
-                        .border_color(border_color.opacity(0.6))
-                        .child(
-                            div()
-                                .w(px(72.))
-                                .text_sm()
-                                .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                                .text_color(fg)
-                                .child(port.to_string()),
-                        )
-                        .child(div().w(px(54.)).text_xs().text_color(muted_fg).child(proto))
-                        .child(div().w(px(110.)).child(if is_listening {
-                            Tag::success().small().child(state_text)
-                        } else {
-                            Tag::secondary().small().outline().child(state_text)
-                        }))
-                        .child(
-                            div()
-                                .w(px(72.))
-                                .text_xs()
-                                .text_color(muted_fg)
-                                .child(pid.to_string()),
-                        )
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w(px(140.))
-                                .truncate()
-                                .text_sm()
-                                .text_color(fg)
-                                .child(proc_name),
-                        )
-                        .child(div().w(px(90.)).text_xs().text_color(fg).child(ram_text))
-                        .child(
-                            div().w(px(110.)).child(match dev_tag {
-                                Some(tag) => Tag::info().small().child(tag).into_any_element(),
-                                None => div()
-                                    .text_xs()
-                                    .text_color(muted_fg)
-                                    .child("-")
-                                    .into_any_element(),
-                            }),
-                        )
-                        .child(
-                            div().w(px(90.)).child(
-                                Button::new(("pg-kill", row_ix))
-                                    .xsmall()
-                                    .danger()
-                                    .label("Encerrar")
-                                    .on_click(cx.listener(move |this, _, window, cx| {
-                                        this.confirm_kill(pid, port, kill_name.clone(), window, cx);
-                                    })),
-                            ),
-                        ),
-                )
-            })
-            .collect();
-
-        let body = if rows.is_empty() {
+        let body = if row_count == 0 {
             if let Some(err) = &self.last_error {
                 empty_state("Falha ao listar portas", err.clone(), cx).into_any_element()
             } else if is_loading {
@@ -464,11 +380,149 @@ impl Render for PortGuardView {
             }
         } else {
             div()
+                .relative()
                 .flex_1()
                 .min_h_0()
                 .w_full()
-                .overflow_y_scrollbar()
-                .child(v_flex().w_full().children(rows))
+                .child(
+                    uniform_list(
+                        "pg-ports-list",
+                        row_count,
+                        cx.processor(|this, range: Range<usize>, _window, cx| {
+                            let p = palette(cx);
+                            let mono_font = cx.theme().mono_font_family.clone();
+
+                            range
+                                .filter_map(|row_ix| {
+                                    let &port_ix = this.filtered_indices.get(row_ix)?;
+                                    let entry = this.raw_ports.get(port_ix)?;
+                                    let port = entry.port;
+                                    let proto = entry.protocol.to_string();
+                                    let is_listening = entry.state == PortState::Listening;
+                                    let state_text = entry.state.to_string();
+                                    let pid = entry.pid;
+                                    let proc_name = entry
+                                        .process
+                                        .as_ref()
+                                        .map(|proc_info| proc_info.name.clone())
+                                        .unwrap_or_else(|| "desconhecido".to_string());
+                                    let ram_text = entry
+                                        .process
+                                        .as_ref()
+                                        .map(|proc_info| proc_info.formatted_memory())
+                                        .unwrap_or_else(|| "-".to_string());
+                                    let dev_tag = entry.dev_tag;
+                                    let kill_name = proc_name.clone();
+                                    let row_bg = if row_ix % 2 == 1 {
+                                        p.surface_subtle
+                                    } else {
+                                        p.surface
+                                    };
+
+                                    Some(
+                                        h_flex()
+                                            .w_full()
+                                            .h(px(44.))
+                                            .items_center()
+                                            .gap_2()
+                                            .px_3()
+                                            .bg(row_bg)
+                                            .hover(|s| s.bg(p.surface_hover))
+                                            .border_b_1()
+                                            .border_color(p.border_subtle)
+                                            .child(
+                                                div()
+                                                    .w(px(74.))
+                                                    .text_right()
+                                                    .font_family(mono_font.clone())
+                                                    .text_sm()
+                                                    .font_weight(FontWeight::SEMIBOLD)
+                                                    .text_color(p.text_primary)
+                                                    .child(port.to_string()),
+                                            )
+                                            .child(
+                                                div()
+                                                    .w(px(58.))
+                                                    .pl_2()
+                                                    .text_xs()
+                                                    .font_weight(FontWeight::MEDIUM)
+                                                    .text_color(p.text_secondary)
+                                                    .child(proto),
+                                            )
+                                            .child(div().w(px(116.)).child(if is_listening {
+                                                pill_badge(state_text, p.badge_success)
+                                            } else {
+                                                pill_badge(state_text, p.badge_neutral)
+                                            }))
+                                            .child(
+                                                div()
+                                                    .w(px(74.))
+                                                    .text_right()
+                                                    .font_family(mono_font.clone())
+                                                    .text_xs()
+                                                    .text_color(p.text_secondary)
+                                                    .child(pid.to_string()),
+                                            )
+                                            .child(
+                                                div()
+                                                    .flex_1()
+                                                    .min_w(px(140.))
+                                                    .pl_2()
+                                                    .truncate()
+                                                    .text_sm()
+                                                    .font_weight(FontWeight::MEDIUM)
+                                                    .text_color(p.text_primary)
+                                                    .child(proc_name),
+                                            )
+                                            .child(
+                                                div()
+                                                    .w(px(94.))
+                                                    .text_right()
+                                                    .font_family(mono_font.clone())
+                                                    .text_xs()
+                                                    .font_weight(FontWeight::MEDIUM)
+                                                    .text_color(p.text_secondary)
+                                                    .child(ram_text),
+                                            )
+                                            .child(
+                                                div().w(px(114.)).pl_2().child(match dev_tag {
+                                                    Some(tag) => pill_badge(tag, p.badge_info)
+                                                        .into_any_element(),
+                                                    None => div()
+                                                        .text_xs()
+                                                        .text_color(p.text_muted)
+                                                        .child("-")
+                                                        .into_any_element(),
+                                                }),
+                                            )
+                                            .child(
+                                                div().w(px(90.)).child(
+                                                    Button::new(("pg-kill", row_ix))
+                                                        .xsmall()
+                                                        .danger()
+                                                        .label("Encerrar")
+                                                        .on_click(cx.listener(
+                                                            move |this, _, window, cx| {
+                                                                this.confirm_kill(
+                                                                    pid,
+                                                                    port,
+                                                                    kill_name.clone(),
+                                                                    window,
+                                                                    cx,
+                                                                );
+                                                            },
+                                                        )),
+                                                ),
+                                            ),
+                                    )
+                                })
+                                .collect()
+                        }),
+                    )
+                    .size_full()
+                    .track_scroll(&self.scroll_handle),
+                )
+                .vertical_scrollbar(&self.scroll_handle)
                 .into_any_element()
         };
 
@@ -485,10 +539,11 @@ impl Render for PortGuardView {
                         .px_3()
                         .py_2()
                         .rounded_md()
+                        .bg(p.badge_danger.bg)
                         .border_1()
-                        .border_color(danger_color)
+                        .border_color(p.badge_danger.border)
                         .text_xs()
-                        .text_color(danger_color)
+                        .text_color(p.badge_danger.fg)
                         .child(err),
                 )
             })
@@ -498,8 +553,10 @@ impl Render for PortGuardView {
                     .min_h_0()
                     .w_full()
                     .rounded_lg()
+                    .bg(p.surface)
                     .border_1()
-                    .border_color(border_color)
+                    .border_color(p.border)
+                    .when(!is_dark, |box_| box_.shadow_xs())
                     .overflow_hidden()
                     .child(table_header)
                     .child(body),
