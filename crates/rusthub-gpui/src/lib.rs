@@ -5,4 +5,5 @@ pub mod theme;
 pub mod tool;
 
 pub use rusthub_core::ToolDescriptor;
-pub use tool::GuiToolEntry;
+pub use theme::{BadgeColors, RustHubPalette, palette};
+pub use tool::{GuiToolEntry, ToolTone};

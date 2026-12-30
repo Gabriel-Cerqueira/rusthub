@@ -1,19 +1,18 @@
-//! Shell principal do RustHub Desktop com sidebar, Launcher e abas lazy.
+//! Shell principal do RustHub Desktop com sidebar, Launcher em grade uniforme e abas lazy.
 
 use crate::registry::build_gui_registry;
 use crate::{NextTool, OpenHub, OpenTool1, OpenTool2, OpenTool3, Quit, ToggleTheme};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::tag::Tag;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    App, Context, FocusHandle, Focusable, InteractiveElement as _, IntoElement, ParentElement as _,
-    Render, Styled as _, Window, div, px,
+    App, Context, FocusHandle, Focusable, FontWeight, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, Styled as _, Window, div, px,
 };
-use rusthub_gpui::GuiToolEntry;
-use rusthub_gpui::components::{empty_state, page_header};
-use rusthub_gpui::theme::{toggle_theme, toggle_theme_label};
+use rusthub_gpui::components::{empty_state, page_header, pill_badge};
+use rusthub_gpui::theme::{palette, toggle_theme, toggle_theme_label};
+use rusthub_gpui::{GuiToolEntry, ToolTone};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ActiveTab {
@@ -62,7 +61,9 @@ impl RustHubWindow {
     }
 
     fn render_sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme();
+        let p = palette(cx);
+        let is_dark = cx.theme().is_dark();
+        let active_fg = cx.theme().primary_foreground;
         let is_hub = self.active == ActiveTab::Hub;
 
         let mut nav_items = Vec::with_capacity(self.entries.len());
@@ -87,20 +88,36 @@ impl RustHubWindow {
                             h_flex()
                                 .items_center()
                                 .gap_2()
-                                .child(div().w(px(6.)).h(px(6.)).rounded_full().bg(if is_loaded {
-                                    theme.success
+                                .child(div().w(px(7.)).h(px(7.)).rounded_full().bg(if is_loaded {
+                                    if is_active { active_fg } else { p.success_text }
+                                } else if is_active {
+                                    active_fg.opacity(0.5)
                                 } else {
-                                    theme.muted_foreground.opacity(0.4)
+                                    p.border
                                 }))
-                                .child(div().text_sm().child(display_name)),
+                                .child(
+                                    div()
+                                        .text_sm()
+                                        .font_weight(if is_active {
+                                            FontWeight::SEMIBOLD
+                                        } else {
+                                            FontWeight::MEDIUM
+                                        })
+                                        .text_color(if is_active {
+                                            active_fg
+                                        } else {
+                                            p.text_primary
+                                        })
+                                        .child(display_name),
+                                ),
                         )
                         .child(
                             div()
                                 .text_xs()
                                 .text_color(if is_active {
-                                    theme.primary_foreground.opacity(0.85)
+                                    active_fg.opacity(0.85)
                                 } else {
-                                    theme.muted_foreground
+                                    p.text_muted
                                 })
                                 .child(shortcut),
                         ),
@@ -113,39 +130,55 @@ impl RustHubWindow {
         }
 
         v_flex()
-            .w(px(220.))
+            .w(px(232.))
             .h_full()
             .flex_shrink_0()
             .p_3()
             .gap_3()
-            .bg(theme.sidebar)
+            .bg(p.sidebar_bg)
             .border_r_1()
-            .border_color(theme.sidebar_border)
+            .border_color(p.border_subtle)
             .child(
                 h_flex()
                     .items_center()
                     .gap_2()
                     .px_2()
-                    .py_1()
-                    .child(Icon::new(IconName::PanelLeft).text_color(theme.primary))
+                    .py_2()
+                    .child(
+                        div()
+                            .w(px(28.))
+                            .h(px(28.))
+                            .rounded_md()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .bg(p.badge_brand.bg)
+                            .border_1()
+                            .border_color(p.badge_brand.border)
+                            .child(
+                                Icon::new(IconName::PanelLeft)
+                                    .small()
+                                    .text_color(p.badge_brand.fg),
+                            ),
+                    )
                     .child(
                         v_flex()
                             .child(
                                 div()
                                     .text_base()
-                                    .font_weight(gpui_kit::FontWeight::BOLD)
-                                    .text_color(theme.sidebar_foreground)
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(p.text_primary)
                                     .child("RustHub"),
                             )
                             .child(
                                 div()
                                     .text_xs()
-                                    .text_color(theme.muted_foreground)
+                                    .text_color(p.text_muted)
                                     .child(format!("Desktop v{}", env!("CARGO_PKG_VERSION"))),
                             ),
                     ),
             )
-            .child(div().h(px(1.)).w_full().bg(theme.sidebar_border))
+            .child(div().h(px(1.)).w_full().bg(p.border_subtle))
             .child(
                 v_flex()
                     .flex_1()
@@ -166,15 +199,29 @@ impl RustHubWindow {
                                             .items_center()
                                             .gap_2()
                                             .child(Icon::new(IconName::Inspector).small())
-                                            .child(div().text_sm().child("Hub")),
+                                            .child(
+                                                div()
+                                                    .text_sm()
+                                                    .font_weight(if is_hub {
+                                                        FontWeight::SEMIBOLD
+                                                    } else {
+                                                        FontWeight::MEDIUM
+                                                    })
+                                                    .text_color(if is_hub {
+                                                        active_fg
+                                                    } else {
+                                                        p.text_primary
+                                                    })
+                                                    .child("Hub"),
+                                            ),
                                     )
                                     .child(
                                         div()
                                             .text_xs()
                                             .text_color(if is_hub {
-                                                theme.primary_foreground.opacity(0.85)
+                                                active_fg.opacity(0.85)
                                             } else {
-                                                theme.muted_foreground
+                                                p.text_muted
                                             })
                                             .child("Ctrl+1"),
                                     ),
@@ -186,25 +233,25 @@ impl RustHubWindow {
                     .child(
                         div()
                             .px_2()
-                            .pt_3()
+                            .pt_4()
                             .pb_1()
                             .text_xs()
-                            .font_weight(gpui_kit::FontWeight::MEDIUM)
-                            .text_color(theme.muted_foreground)
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(p.text_muted)
                             .child("FERRAMENTAS"),
                     )
                     .children(nav_items),
             )
-            .child(div().h(px(1.)).w_full().bg(theme.sidebar_border))
+            .child(div().h(px(1.)).w_full().bg(p.border_subtle))
             .child(
                 v_flex()
                     .gap_2()
                     .child(
                         Button::new("toggle-theme")
                             .w_full()
-                            .ghost()
+                            .secondary()
                             .small()
-                            .icon(if theme.is_dark() {
+                            .icon(if is_dark {
                                 IconName::Eye
                             } else {
                                 IconName::EyeOff
@@ -218,14 +265,15 @@ impl RustHubWindow {
                         div()
                             .px_2()
                             .text_xs()
-                            .text_color(theme.muted_foreground)
+                            .text_color(p.text_muted)
                             .child("Ctrl+Tab troca | Ctrl+Q sai"),
                     ),
             )
     }
 
     fn render_launcher(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme();
+        let p = palette(cx);
+        let is_dark = cx.theme().is_dark();
 
         let cards: Vec<_> = self
             .entries
@@ -236,73 +284,93 @@ impl RustHubWindow {
                 let badge = entry.badge;
                 let is_loaded = entry.is_loaded();
                 let shortcut = format!("Ctrl+{}", idx + 2);
+                let (accent, badge_colors) = match entry.tone {
+                    ToolTone::Brand => (p.brand, p.badge_brand),
+                    ToolTone::Info => (p.info_text, p.badge_info),
+                    ToolTone::Warning => (p.warning_text, p.badge_warning),
+                    ToolTone::Success => (p.success_text, p.badge_success),
+                };
 
                 v_flex()
-                    .w(px(300.))
-                    .min_h(px(180.))
-                    .p_4()
-                    .gap_3()
-                    .justify_between()
+                    .w_full()
+                    .h(px(236.))
                     .rounded_lg()
-                    .bg(theme.secondary)
+                    .overflow_hidden()
+                    .bg(p.surface)
                     .border_1()
-                    .border_color(theme.border)
+                    .border_color(p.border_subtle)
+                    .when(!is_dark, |card| card.shadow_xs())
+                    .child(div().h(px(3.)).w_full().bg(accent))
                     .child(
                         v_flex()
-                            .gap_2()
+                            .flex_1()
+                            .p_5()
+                            .gap_3()
+                            .justify_between()
                             .child(
-                                h_flex()
-                                    .w_full()
-                                    .items_center()
-                                    .justify_between()
-                                    .child(Tag::info().small().child(badge))
+                                v_flex()
+                                    .gap_2()
                                     .child(
                                         h_flex()
-                                            .gap_1()
-                                            .when(is_loaded, |row| {
-                                                row.child(Tag::success().small().child("ativa"))
-                                            })
+                                            .w_full()
+                                            .items_center()
+                                            .justify_between()
+                                            .gap_2()
+                                            .child(pill_badge(badge, badge_colors))
                                             .child(
-                                                Tag::secondary()
-                                                    .small()
-                                                    .outline()
-                                                    .child(format!("v{}", d.version)),
+                                                h_flex()
+                                                    .gap_1()
+                                                    .when(is_loaded, |row| {
+                                                        row.child(pill_badge(
+                                                            "ativa",
+                                                            p.badge_success,
+                                                        ))
+                                                    })
+                                                    .child(pill_badge(
+                                                        format!("v{}", d.version),
+                                                        p.badge_neutral,
+                                                    )),
                                             ),
+                                    )
+                                    .child(
+                                        div()
+                                            .pt_1()
+                                            .text_lg()
+                                            .font_weight(FontWeight::BOLD)
+                                            .text_color(p.text_primary)
+                                            .child(d.display_name),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_sm()
+                                            .text_color(p.text_secondary)
+                                            .child(d.summary),
                                     ),
                             )
                             .child(
-                                div()
-                                    .text_lg()
-                                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                                    .text_color(theme.foreground)
-                                    .child(d.display_name),
-                            )
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .text_color(theme.muted_foreground)
-                                    .child(d.summary),
-                            ),
-                    )
-                    .child(
-                        h_flex()
-                            .w_full()
-                            .items_center()
-                            .justify_between()
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(theme.muted_foreground)
-                                    .child(shortcut),
-                            )
-                            .child(
-                                Button::new(("open-card-tool", idx))
-                                    .primary()
-                                    .small()
-                                    .label(if is_loaded { "Ir para aba" } else { "Abrir" })
-                                    .on_click(cx.listener(move |this, _, window, cx| {
-                                        this.open_tool(idx, window, cx);
-                                    })),
+                                h_flex()
+                                    .w_full()
+                                    .pt_3()
+                                    .border_t_1()
+                                    .border_color(p.border_subtle)
+                                    .items_center()
+                                    .justify_between()
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .text_color(p.text_muted)
+                                            .child(shortcut),
+                                    )
+                                    .child(
+                                        Button::new(("open-card-tool", idx))
+                                            .primary()
+                                            .small()
+                                            .label(if is_loaded { "Ir para aba" } else { "Abrir" })
+                                            .on_click(cx.listener(move |this, _, window, cx| {
+                                                this.open_tool(idx, window, cx);
+                                            })),
+                                    ),
                             ),
                     )
             })
@@ -311,7 +379,7 @@ impl RustHubWindow {
         v_flex()
             .size_full()
             .p_6()
-            .gap_5()
+            .gap_6()
             .overflow_y_scrollbar()
             .child(page_header(
                 "Bem-vindo ao RustHub",
@@ -327,9 +395,10 @@ impl RustHubWindow {
                 )
                 .into_any_element()
             } else {
-                h_flex()
+                div()
                     .w_full()
-                    .flex_wrap()
+                    .grid()
+                    .grid_cols(3)
                     .gap_4()
                     .children(cards)
                     .into_any_element()
@@ -356,13 +425,14 @@ impl Render for RustHubWindow {
             }
         };
         let sidebar = self.render_sidebar(cx);
-        let bg = cx.theme().background;
-        let fg = cx.theme().foreground;
+        let p = palette(cx);
+        let font_family = cx.theme().font_family.clone();
 
         h_flex()
             .id("rusthub-root")
             .key_context("RustHub")
             .track_focus(&self.focus_handle)
+            .font_family(font_family)
             .on_action(cx.listener(|_, _: &Quit, _, cx| cx.quit()))
             .on_action(cx.listener(|this, _: &OpenHub, _, cx| this.open_hub(cx)))
             .on_action(cx.listener(|this, _: &OpenTool1, window, cx| {
@@ -381,8 +451,8 @@ impl Render for RustHubWindow {
                 toggle_theme(window, cx);
             }))
             .size_full()
-            .bg(bg)
-            .text_color(fg)
+            .bg(p.canvas)
+            .text_color(p.text_primary)
             .child(sidebar)
             .child(div().flex_1().h_full().min_w_0().min_h_0().child(content))
     }
