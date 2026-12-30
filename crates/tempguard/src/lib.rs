@@ -4,10 +4,12 @@
 //! caches de navegadores e caches globais de desenvolvimento no Windows.
 //! Implementado 100% em Rust seguro (`unsafe_code = "deny"`).
 
+pub mod cleaner;
 pub mod domain;
 pub mod error;
 pub mod guard;
 pub mod locations;
+pub mod scanner;
 
 use rusthub_core::ToolDescriptor;
 
