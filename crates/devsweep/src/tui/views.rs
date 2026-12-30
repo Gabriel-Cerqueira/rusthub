@@ -383,7 +383,7 @@ fn render_footer(f: &mut Frame, app: &App, area: Rect, theme: &Theme) {
     let status_text = if app.is_cleaning {
         "[Cleaning in progress... Please wait]"
     } else {
-        app.status.latest().unwrap_or(
+        app.status.active(std::time::Duration::from_secs(5)).unwrap_or(
             "[Space] Select | [A] All | [D] Clean | [S] Sort | [F] Filter | [/] Search | [R] Rescan | [?] Help | [Q] Back/Quit",
         )
     };
