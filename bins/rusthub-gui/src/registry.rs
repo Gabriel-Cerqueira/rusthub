@@ -5,12 +5,14 @@ use rusthub_gpui::GuiToolEntry;
 
 /// Cria a lista de ferramentas exibidas na sidebar e no Launcher do RustHub Desktop.
 pub fn build_gui_registry() -> Vec<GuiToolEntry> {
-    vec![GuiToolEntry::new(
-        portguard::DESCRIPTOR,
-        "Rede",
-        |window, cx| {
+    vec![
+        GuiToolEntry::new(portguard::DESCRIPTOR, "Rede", |window, cx| {
             cx.new(|cx| portguard::gui::PortGuardView::new(window, cx))
                 .into()
-        },
-    )]
+        }),
+        GuiToolEntry::new(devsweep::DESCRIPTOR, "Disco", |window, cx| {
+            cx.new(|cx| devsweep::gui::DevSweepView::new(None, window, cx))
+                .into()
+        }),
+    ]
 }

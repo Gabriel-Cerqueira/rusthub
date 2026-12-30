@@ -13,6 +13,9 @@ pub mod cli;
 #[cfg(feature = "tui")]
 pub mod tui;
 
+#[cfg(feature = "gui")]
+pub mod gui;
+
 #[cfg(feature = "tui")]
 pub use crate::tui as ui;
 
