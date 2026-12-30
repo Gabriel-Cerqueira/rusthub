@@ -1,0 +1,15 @@
+[package]
+name = "rusthub-gpui"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Infraestrutura, tema, componentes e contrato GuiTool em GPUI para o RustHub"
+
+[lints]
+workspace = true
+
+[dependencies]
+rusthub-core.workspace = true
+gpui-kit.workspace = true

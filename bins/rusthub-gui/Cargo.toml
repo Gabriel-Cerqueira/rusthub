@@ -1,0 +1,17 @@
+[package]
+name = "rusthub-gui"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "RustHub Desktop - Interface grafica GPUI para a suite de utilitarios"
+
+[lints]
+workspace = true
+
+[dependencies]
+rusthub-core.workspace = true
+rusthub-gpui.workspace = true
+gpui-kit.workspace = true
+anyhow.workspace = true

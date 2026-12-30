@@ -4,6 +4,17 @@ members = [
     "crates/rusthub-core",
     "crates/rusthub-fs",
     "crates/rusthub-tui",
+    "crates/rusthub-gpui",
+    "crates/portguard",
+    "crates/devsweep",
+    "crates/tempguard",
+    "bins/rusthub",
+    "bins/rusthub-gui",
+]
+default-members = [
+    "crates/rusthub-core",
+    "crates/rusthub-fs",
+    "crates/rusthub-tui",
     "crates/portguard",
     "crates/devsweep",
     "crates/tempguard",
@@ -22,13 +33,16 @@ repository = "https://github.com/Gabriel-Cerqueira/rusthub"
 rusthub-core = { path = "crates/rusthub-core" }
 rusthub-fs = { path = "crates/rusthub-fs" }
 rusthub-tui = { path = "crates/rusthub-tui" }
+rusthub-gpui = { path = "crates/rusthub-gpui" }
 portguard = { path = "crates/portguard" }
 devsweep = { path = "crates/devsweep" }
+tempguard = { path = "crates/tempguard" }
 
 # UI e CLI compartilhadas
 ratatui = "0.29"
 crossterm = "0.28"
 clap = { version = "4.5", features = ["derive"] }
+gpui-kit = "1.2.0"
 
 # Erros e serializacao
 thiserror = "2.0"
